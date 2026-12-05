@@ -1,7 +1,14 @@
 name: ci
 on:
   push:
+    branches: [main] # tags are checked by release.yml, which calls this workflow
   pull_request:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest

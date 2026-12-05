@@ -238,9 +238,11 @@ with `go test ./internal/store -update`.
 ## Releasing
 
 Releases are built by CI (`.github/workflows/release.yml`). Pushing a `v*`
-tag that is on `main` runs every check, builds linux/amd64, linux/arm64 and
-darwin/arm64, packs each binary with README, LICENSE and PROVENANCE, writes
-`SHA256SUMS` and publishes the GitHub release. Notes come from
+tag that is on `main` first runs the full CI workflow (`ci.yml`, called as a
+reusable workflow) on the tagged commit; only if it passes does the release job
+build linux/amd64, linux/arm64 and
+darwin/arm64, pack each binary with README, LICENSE and PROVENANCE, write
+`SHA256SUMS` and publish the GitHub release. Notes come from
 `docs/release-notes/<tag>.md` if it exists; otherwise GitHub generates them.
 
 ```bash
