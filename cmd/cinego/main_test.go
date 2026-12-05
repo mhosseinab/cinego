@@ -95,7 +95,10 @@ func TestRefreshGetSearch(t *testing.T) {
 	if err != nil || !strings.Contains(out, `"id": "nm0000206"`) {
 		t.Fatalf("search name: %v\n%s", err, out)
 	}
-	out, err = run(t, "import", "--dir", dir, "--db", db, "--only", "ratings")
+	if _, err := run(t, "import", "--dir", dir, "--db", db, "--sqlite-cache", "0"); err == nil {
+		t.Fatal("--sqlite-cache 0 must fail")
+	}
+	out, err = run(t, "import", "--dir", dir, "--db", db, "--only", "ratings", "--sqlite-cache", "8")
 	if err != nil || !strings.Contains(out, "kept from previous database") {
 		t.Fatalf("import --only: %v\n%s", err, out)
 	}

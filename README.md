@@ -43,7 +43,8 @@ docker run --rm -v imdb:/data -p 8080:8080 cinego
 ## Commands
 
 Global flags: `--db URI` (default `sqlite://imdb.db`, env `CINEGO_DB`),
-`--log-format text|json`, `--log-level debug|info|warn|error`.
+`--log-format text|json`, `--log-level debug|info|warn|error`,
+`--memory-limit SIZE` (see [Memory](#memory)).
 `--dir` defaults to `data` (env `CINEGO_DIR`).
 
 Database URIs: `sqlite:///abs/path.db`, `sqlite://relative.db` or a bare path.
@@ -110,6 +111,25 @@ cinego refresh --dir ./data --db sqlite:///var/lib/imdb/imdb.db [--force]
 
 Download, then import and swap. If no file changed and the database exists,
 the import is skipped.
+
+### Memory
+
+An import uses memory in two places:
+
+- **SQLite's page cache**, set with `--sqlite-cache MiB` on `import` and
+  `refresh` (default 256). It is C-side memory, so Go's limit does not cover it.
+- **Go's heap**: the parser, batches and the HTTP server. Cap it with
+  `--memory-limit` (e.g. `1GiB`, `1536MiB`), which works like `GOMEMLIMIT`. It
+  is a soft limit: Go collects garbage more often as the heap nears it.
+
+Budget the two together. On a small server, for example:
+
+```bash
+cinego refresh --dir ./data --db sqlite://imdb.db --sqlite-cache 128 --memory-limit 1GiB
+```
+
+A smaller cache keeps memory down; it may make the index and search-index
+steps slower. `serve` uses SQLite's small default cache per connection.
 
 ### serve
 
