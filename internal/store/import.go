@@ -26,7 +26,7 @@ var registerOnce sync.Once
 
 func registerFuncs() {
 	registerOnce.Do(func() {
-		err := sqlite.RegisterDeterministicScalarFunction("imdbgo_fold", 1,
+		err := sqlite.RegisterDeterministicScalarFunction("cinego_fold", 1,
 			func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
 				switch v := args[0].(type) {
 				case string:

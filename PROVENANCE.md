@@ -1,6 +1,6 @@
 # Provenance
 
-imdbgo is a clean-room implementation. No source code from cinemagoer (GPL-2.0)
+cinego is a clean-room implementation. No source code from cinemagoer (GPL-2.0)
 was read, copied, translated or paraphrased.
 
 ## Sources used
@@ -9,7 +9,7 @@ was read, copied, translated or paraphrased.
 | --- | --- |
 | cinemagoer's README and CLI help (https://github.com/cinemagoer/cinemagoer, release 2026.11.29) | Only as a list of features to offer: download the datasets, import them into a local database, look up and search titles and people. |
 | IMDb's dataset description, https://developer.imdb.com/non-commercial-datasets/ | File names, column names and meanings, `\N` for missing values, comma-separated array fields, and the licence terms. The implementation follows this page. |
-| The dataset files themselves, https://datasets.imdbws.com/ | Checking the real format. One finding: `title.akas` separates the values of `attributes` with the byte `0x02`, not a comma, so imdbgo accepts both. |
+| The dataset files themselves, https://datasets.imdbws.com/ | Checking the real format. One finding: `title.akas` separates the values of `attributes` with the byte `0x02`, not a comma, so cinego accepts both. |
 | Go standard library, `modernc.org/sqlite`, `golang.org/x/text`, `github.com/spf13/cobra` documentation | Implementation. |
 | SQLite FTS5 documentation (https://sqlite.org/fts5.html) | Full-text search and the `unicode61 remove_diacritics 2` tokenizer. |
 
@@ -31,6 +31,6 @@ working from the sources above only.
 
 ## Licence
 
-The imdbgo source code is MIT-licensed (see `LICENSE`). IMDb's data is not
+The cinego source code is MIT-licensed (see `LICENSE`). IMDb's data is not
 covered by that licence: it is for personal and non-commercial use only, under
-IMDb's terms. imdbgo grants no rights to the data.
+IMDb's terms. cinego grants no rights to the data.

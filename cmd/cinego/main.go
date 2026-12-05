@@ -1,4 +1,4 @@
-// Command imdbgo downloads IMDb's non-commercial datasets, imports them into
+// Command cinego downloads IMDb's non-commercial datasets, imports them into
 // SQLite, and answers lookups and searches from the CLI or a read-only HTTP API.
 package main
 

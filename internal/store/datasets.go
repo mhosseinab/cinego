@@ -7,7 +7,7 @@ import (
 
 // License is the notice printed by --help, the README and /healthz.
 const License = "IMDb data is for personal and non-commercial use only, under IMDb's terms " +
-	"(https://developer.imdb.com/non-commercial-datasets/). imdbgo grants no rights to the data."
+	"(https://developer.imdb.com/non-commercial-datasets/). cinego grants no rights to the data."
 
 // Dataset is one of IMDb's files.
 type Dataset struct {

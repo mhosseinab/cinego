@@ -1,4 +1,4 @@
-// Package server is imdbgo's read-only HTTP API.
+// Package server is cinego's read-only HTTP API.
 package server
 
 import (

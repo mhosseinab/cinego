@@ -1,4 +1,4 @@
-# imdbgo
+# cinego
 
 One static Go binary that downloads IMDb's non-commercial datasets, imports
 them into a local SQLite database, and looks up and searches titles and people,
@@ -6,10 +6,10 @@ from the command line or a read-only HTTP API.
 
 > **Data licence.** IMDb data is for personal and non-commercial use only,
 > under IMDb's terms (https://developer.imdb.com/non-commercial-datasets/).
-> imdbgo grants no rights to the data. The same notice is printed by
-> `imdbgo --help` and returned by `GET /healthz`.
+> cinego grants no rights to the data. The same notice is printed by
+> `cinego --help` and returned by `GET /healthz`.
 
-The imdbgo source code is MIT-licensed. See [PROVENANCE.md](PROVENANCE.md) for
+The cinego source code is MIT-licensed. See [PROVENANCE.md](PROVENANCE.md) for
 how it was built (clean room: no cinemagoer code was used).
 
 ## Install
@@ -17,7 +17,7 @@ how it was built (clean room: no cinemagoer code was used).
 From source (Go 1.26, no C compiler needed, `CGO_ENABLED=0`):
 
 ```bash
-go install github.com/mhosseinab/cinego/cmd/imdbgo@latest
+go install github.com/mhosseinab/cinego/cmd/cinego@latest
 ```
 
 Or build release binaries for linux/amd64, linux/arm64 and darwin/arm64 into `dist/`:
@@ -29,22 +29,22 @@ make dist
 Or the container image (`FROM scratch`, CA certificates included):
 
 ```bash
-docker build -t imdbgo .
+docker build -t cinego .
 ```
 
 ```bash
-docker run --rm -v imdb:/data imdbgo refresh
+docker run --rm -v imdb:/data cinego refresh
 ```
 
 ```bash
-docker run --rm -v imdb:/data -p 8080:8080 imdbgo
+docker run --rm -v imdb:/data -p 8080:8080 cinego
 ```
 
 ## Commands
 
-Global flags: `--db URI` (default `sqlite://imdb.db`, env `IMDBGO_DB`),
+Global flags: `--db URI` (default `sqlite://imdb.db`, env `CINEGO_DB`),
 `--log-format text|json`, `--log-level debug|info|warn|error`.
-`--dir` defaults to `data` (env `IMDBGO_DIR`).
+`--dir` defaults to `data` (env `CINEGO_DIR`).
 
 Database URIs: `sqlite:///abs/path.db`, `sqlite://relative.db` or a bare path.
 `postgres://…` is reserved for a future Postgres backend and is rejected by
@@ -56,7 +56,7 @@ this build.
 ### download
 
 ```bash
-imdbgo download --dir ./data [--only ratings,basics]
+cinego download --dir ./data [--only ratings,basics]
 ```
 
 Each file is written to `NAME.part` and renamed once complete. ETag and
@@ -67,7 +67,7 @@ is skipped (`304 Not Modified`), and an interrupted download resumes with a
 ### import
 
 ```bash
-imdbgo import --dir ./data --db sqlite:///var/lib/imdb/imdb.db [--only ratings]
+cinego import --dir ./data --db sqlite:///var/lib/imdb/imdb.db [--only ratings]
 ```
 
 Streams each `.tsv.gz` (nothing is loaded whole into memory), inserts in
@@ -79,21 +79,21 @@ database. Prints the row count for each file.
 ### get
 
 ```bash
-imdbgo get title tt0133093 [--format json|text]
+cinego get title tt0133093 [--format json|text]
 ```
 
 ```bash
-imdbgo get name nm0000206 --format json
+cinego get name nm0000206 --format json
 ```
 
 ### search
 
 ```bash
-imdbgo search title "the matrix" --kind movie --year 1999 --limit 5
+cinego search title "the matrix" --kind movie --year 1999 --limit 5
 ```
 
 ```bash
-imdbgo search name "keanu reeves" --limit 5
+cinego search name "keanu reeves" --limit 5
 ```
 
 Search covers primary, original and alternate titles, is case- and
@@ -105,7 +105,7 @@ by number of votes.
 ### refresh
 
 ```bash
-imdbgo refresh --dir ./data --db sqlite:///var/lib/imdb/imdb.db [--force]
+cinego refresh --dir ./data --db sqlite:///var/lib/imdb/imdb.db [--force]
 ```
 
 Download, then import and swap. If no file changed and the database exists,
@@ -114,7 +114,7 @@ the import is skipped.
 ### serve
 
 ```bash
-imdbgo serve --db sqlite:///var/lib/imdb/imdb.db --addr 127.0.0.1:8080
+cinego serve --db sqlite:///var/lib/imdb/imdb.db --addr 127.0.0.1:8080
 ```
 
 Read-only: the database is opened with `mode=ro&immutable=1` and
@@ -185,7 +185,7 @@ curl -s localhost:8080/healthz
 {"status": "ok", "importedAt": "2026-12-05T15:39:29Z", "files": {"name.basics": 9, "title.akas": 9, "title.basics": 11, "title.crew": 4, "title.episode": 3, "title.principals": 7, "title.ratings": 8}, "license": "IMDb data is for personal and non-commercial use only, ..."}
 ```
 
-For an n8n HTTP Request node: `GET http://imdbgo:8080/titles/{{$json.imdbId}}`
+For an n8n HTTP Request node: `GET http://cinego:8080/titles/{{$json.imdbId}}`
 and read `rating`, `votes`, `primaryTitle`, `startYear`, `runtimeMinutes`,
 `genres`. A 404 means the id is not in the dataset (e.g. too new).
 
@@ -195,10 +195,10 @@ IMDb refreshes the files daily. A crontab entry that refreshes at 04:17 and
 logs as JSON:
 
 ```cron
-17 4 * * * /usr/local/bin/imdbgo refresh --dir /var/lib/imdb/files --db sqlite:///var/lib/imdb/imdb.db --log-format json >> /var/log/imdbgo.log 2>&1
+17 4 * * * /usr/local/bin/cinego refresh --dir /var/lib/imdb/files --db sqlite:///var/lib/imdb/imdb.db --log-format json >> /var/log/cinego.log 2>&1
 ```
 
-A running `imdbgo serve` on the same database path picks up the new file
+A running `cinego serve` on the same database path picks up the new file
 without a restart. Keep enough free disk for two databases plus the downloaded
 files during a refresh.
 

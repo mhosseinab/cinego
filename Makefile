@@ -5,7 +5,7 @@ PLATFORMS := linux/amd64 linux/arm64 darwin/arm64
 .PHONY: build test lint vuln check dist docker
 
 build:
-	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o dist/imdbgo ./cmd/imdbgo
+	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o dist/cinego ./cmd/cinego
 
 test:
 	go test -race -count=1 ./...
@@ -24,8 +24,8 @@ dist:
 		os=$${p%/*}; arch=$${p#*/}; \
 		echo "building $$os/$$arch"; \
 		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -ldflags "$(LDFLAGS)" \
-			-o dist/imdbgo-$$os-$$arch ./cmd/imdbgo || exit 1; \
+			-o dist/cinego-$$os-$$arch ./cmd/cinego || exit 1; \
 	done
 
 docker:
-	docker build --build-arg VERSION=$(VERSION) -t imdbgo:$(VERSION) .
+	docker build --build-arg VERSION=$(VERSION) -t cinego:$(VERSION) .

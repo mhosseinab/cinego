@@ -21,7 +21,7 @@ type DB struct {
 	db *sql.DB
 }
 
-// OpenReadOnly opens path read-only. The file is treated as immutable: imdbgo
+// OpenReadOnly opens path read-only. The file is treated as immutable: cinego
 // never modifies a published database in place, it replaces it by rename.
 func OpenReadOnly(path string) (*DB, error) {
 	if _, err := os.Stat(path); err != nil {

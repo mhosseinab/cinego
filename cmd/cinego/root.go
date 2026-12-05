@@ -35,10 +35,10 @@ func envOr(k, def string) string {
 func newRoot() *cobra.Command {
 	o := &opts{}
 	root := &cobra.Command{
-		Use:     "imdbgo",
+		Use:     "cinego",
 		Short:   "Download, import and query IMDb's non-commercial datasets",
 		Version: version,
-		Long: "imdbgo downloads IMDb's dataset files, imports them into a local SQLite database,\n" +
+		Long: "cinego downloads IMDb's dataset files, imports them into a local SQLite database,\n" +
 			"and looks up and searches titles and people from the CLI or a read-only HTTP API.\n\n" +
 			"DATA LICENCE: " + store.License,
 		SilenceUsage:  true,
@@ -63,7 +63,7 @@ func newRoot() *cobra.Command {
 	}
 	root.SetHelpTemplate(root.HelpTemplate() + "\n" + store.License + "\n")
 	pf := root.PersistentFlags()
-	pf.StringVar(&o.db, "db", envOr("IMDBGO_DB", "sqlite://imdb.db"), "database URI: sqlite:///path.db (env IMDBGO_DB)")
+	pf.StringVar(&o.db, "db", envOr("CINEGO_DB", "sqlite://imdb.db"), "database URI: sqlite:///path.db (env CINEGO_DB)")
 	pf.StringVar(&o.logFormat, "log-format", "text", "log format: text or json")
 	pf.StringVar(&o.logLevel, "log-level", "info", "log level: debug, info, warn, error")
 
@@ -72,7 +72,7 @@ func newRoot() *cobra.Command {
 }
 
 func addDir(cmd *cobra.Command, o *opts) {
-	cmd.Flags().StringVar(&o.dir, "dir", envOr("IMDBGO_DIR", "data"), "dataset directory (env IMDBGO_DIR)")
+	cmd.Flags().StringVar(&o.dir, "dir", envOr("CINEGO_DIR", "data"), "dataset directory (env CINEGO_DIR)")
 }
 
 func addBaseURL(cmd *cobra.Command, o *opts) {
@@ -192,7 +192,7 @@ func openDB(o *opts) (*store.DB, error) {
 	}
 	db, err := store.OpenReadOnly(path)
 	if err != nil {
-		return nil, fmt.Errorf("open %s: %w (run `imdbgo import` first)", path, err)
+		return nil, fmt.Errorf("open %s: %w (run `cinego import` first)", path, err)
 	}
 	return db, nil
 }
