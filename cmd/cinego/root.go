@@ -18,7 +18,6 @@ import (
 	"github.com/mhosseinab/cinego/internal/store"
 )
 
-var version = "dev"
 
 type opts struct {
 	db, dir, logFormat, logLevel, baseURL string
@@ -37,7 +36,7 @@ func newRoot() *cobra.Command {
 	root := &cobra.Command{
 		Use:     "cinego",
 		Short:   "Download, import and query IMDb's non-commercial datasets",
-		Version: version,
+		Version: buildVersion(),
 		Long: "cinego downloads IMDb's dataset files, imports them into a local SQLite database,\n" +
 			"and looks up and searches titles and people from the CLI or a read-only HTTP API.\n\n" +
 			"DATA LICENCE: " + store.License,
