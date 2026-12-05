@@ -166,7 +166,8 @@ func Import(ctx context.Context, o ImportOptions) ([]FileReport, error) {
 		}
 		log.Info("post-load step done", "step", step.name, "seconds", time.Since(t).Round(time.Millisecond).Seconds())
 	}
-	if _, err := conn.ExecContext(ctx, "INSERT INTO meta VALUES ('imported_at', ?), ('schema_version', '1')", now); err != nil {
+	if _, err := conn.ExecContext(ctx, "INSERT INTO meta VALUES ('imported_at', ?), ('schema_version', '1')",
+		time.Now().UTC().Format(time.RFC3339)); err != nil {
 		return nil, err
 	}
 	if err := conn.Close(); err != nil {

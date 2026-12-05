@@ -204,7 +204,25 @@ files during a refresh.
 
 ## Full-dataset numbers
 
-FULL_DATASET_NUMBERS
+Measured once by hand on 2026-12-05 (4 vCPU, 15 GB RAM, SSD, Linux amd64):
+
+| | |
+| --- | --- |
+| Binary size (linux/amd64, stripped) | 13.9 MB (arm64 13.2 MB, darwin/arm64 13.3 MB) |
+| Downloaded files | 1.9 GB |
+| Database size | 16.3 GB |
+| `refresh` total | 36 min 43 s (download ~15 s, import 36 min 27 s) |
+| Rows | basics 13.0M, akas 60.8M, ratings 1.7M, episode 10.1M, crew 13.0M, principals 103.2M, names 15.9M |
+| Import breakdown | load 9 min 23 s; indexes 2 min 17 s; popularity 1 min 13 s; search index 19 min 53 s; ANALYZE 3 min 36 s |
+| `get title tt0133093` | ~25 ms for the whole process; ~9 ms over HTTP |
+
+Free disk during a refresh: downloaded files + old database + new database
+(about 35 GB with today's data).
+
+Note: IMDb often stores non-Latin original titles in transliteration (for
+example *A Separation* is `Jodaeiye Nader az Simin`). Search finds a Persian
+or Arabic-script title only when IMDb has an alternate title in that script
+(about 3,100 rows of `title.akas` today).
 
 ## Development
 
