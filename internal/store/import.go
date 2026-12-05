@@ -43,6 +43,9 @@ func registerFuncs() {
 	})
 }
 
+// DefaultCacheMiB is the import's SQLite page cache when none is given.
+const DefaultCacheMiB = 256
+
 // FileReport is the outcome for one dataset file.
 type FileReport struct {
 	File     string        `json:"file"`
@@ -58,7 +61,10 @@ type ImportOptions struct {
 	DBPath    string
 	Only      []string
 	BatchRows int // rows per transaction; default 200000
-	Logger    *slog.Logger
+	// CacheMiB is SQLite's page cache for the import connection, in MiB
+	// (default 256). It is C-side memory: GOMEMLIMIT does not cover it.
+	CacheMiB int
+	Logger   *slog.Logger
 }
 
 // Import loads the dataset files from Dir into a fresh database next to
@@ -74,6 +80,10 @@ func Import(ctx context.Context, o ImportOptions) ([]FileReport, error) {
 	if o.BatchRows <= 0 {
 		o.BatchRows = 200000
 	}
+	if o.CacheMiB <= 0 {
+		o.CacheMiB = DefaultCacheMiB
+	}
+	log.Info("import started", "dir", o.Dir, "db", o.DBPath, "sqlite_cache_mib", o.CacheMiB)
 	selected, err := Select(o.Only)
 	if err != nil {
 		return nil, err
@@ -100,7 +110,7 @@ func Import(ctx context.Context, o ImportOptions) ([]FileReport, error) {
 	}()
 
 	db, err := sql.Open("sqlite", "file:"+tmpPath+
-		"?_pragma=journal_mode(OFF)&_pragma=synchronous(OFF)&_pragma=cache_size(-262144)&_pragma=locking_mode(EXCLUSIVE)&_pragma=temp_store(FILE)")
+		"?_pragma=journal_mode(OFF)&_pragma=synchronous(OFF)&_pragma=cache_size(-"+strconv.Itoa(o.CacheMiB*1024)+")&_pragma=locking_mode(EXCLUSIVE)&_pragma=temp_store(FILE)")
 	if err != nil {
 		return nil, err
 	}

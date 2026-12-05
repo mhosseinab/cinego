@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -18,9 +19,10 @@ import (
 	"github.com/mhosseinab/cinego/internal/store"
 )
 
-
 type opts struct {
 	db, dir, logFormat, logLevel, baseURL string
+	memoryLimit                           string
+	cacheMiB                              int
 	log                                   *slog.Logger
 }
 
@@ -47,6 +49,13 @@ func newRoot() *cobra.Command {
 			if err := lvl.UnmarshalText([]byte(o.logLevel)); err != nil {
 				return err
 			}
+			if o.memoryLimit != "" {
+				n, err := parseBytes(o.memoryLimit)
+				if err != nil {
+					return fmt.Errorf("--memory-limit: %w", err)
+				}
+				debug.SetMemoryLimit(n)
+			}
 			hopts := &slog.HandlerOptions{Level: lvl}
 			w := cmd.ErrOrStderr()
 			switch o.logFormat {
@@ -65,6 +74,7 @@ func newRoot() *cobra.Command {
 	pf.StringVar(&o.db, "db", envOr("CINEGO_DB", "sqlite://imdb.db"), "database URI: sqlite:///path.db (env CINEGO_DB)")
 	pf.StringVar(&o.logFormat, "log-format", "text", "log format: text or json")
 	pf.StringVar(&o.logLevel, "log-level", "info", "log level: debug, info, warn, error")
+	pf.StringVar(&o.memoryLimit, "memory-limit", "", "soft limit for Go's heap, e.g. 1GiB or 1536MiB (like GOMEMLIMIT; excludes --sqlite-cache)")
 
 	root.AddCommand(downloadCmd(o), importCmd(o), refreshCmd(o), getCmd(o), searchCmd(o), serveCmd(o))
 	return root
@@ -72,6 +82,11 @@ func newRoot() *cobra.Command {
 
 func addDir(cmd *cobra.Command, o *opts) {
 	cmd.Flags().StringVar(&o.dir, "dir", envOr("CINEGO_DIR", "data"), "dataset directory (env CINEGO_DIR)")
+}
+
+func addCache(cmd *cobra.Command, o *opts) {
+	cmd.Flags().IntVar(&o.cacheMiB, "sqlite-cache", store.DefaultCacheMiB,
+		"SQLite page cache for the import, in MiB (outside Go's heap and --memory-limit)")
 }
 
 func addBaseURL(cmd *cobra.Command, o *opts) {
@@ -120,12 +135,15 @@ func downloadCmd(o *opts) *cobra.Command {
 }
 
 func runImport(ctx context.Context, o *opts, only []string, out io.Writer) error {
+	if o.cacheMiB < 1 {
+		return fmt.Errorf("--sqlite-cache must be at least 1 (MiB)")
+	}
 	path, err := store.PathFromURI(o.db)
 	if err != nil {
 		return err
 	}
 	start := time.Now()
-	reps, err := store.Import(ctx, store.ImportOptions{Dir: o.dir, DBPath: path, Only: only, Logger: o.log})
+	reps, err := store.Import(ctx, store.ImportOptions{Dir: o.dir, DBPath: path, Only: only, Logger: o.log, CacheMiB: o.cacheMiB})
 	if err != nil {
 		return err
 	}
@@ -151,6 +169,7 @@ func importCmd(o *opts) *cobra.Command {
 		},
 	}
 	addDir(cmd, o)
+	addCache(cmd, o)
 	cmd.Flags().StringSliceVar(&only, "only", nil, "datasets to re-import; others are kept from the existing database")
 	return cmd
 }
@@ -179,6 +198,7 @@ func refreshCmd(o *opts) *cobra.Command {
 		},
 	}
 	addDir(cmd, o)
+	addCache(cmd, o)
 	addBaseURL(cmd, o)
 	cmd.Flags().BoolVar(&force, "force", false, "import even if no file changed")
 	return cmd
