@@ -1,8 +1,9 @@
 name: ci
 on:
   push:
-    branches: ["**"] # tags are checked by release.yml, which calls this workflow
+    branches: [main] # tags are checked by release.yml, which calls this workflow
   pull_request:
+    branches: [main]
   workflow_call:
 
 permissions:
