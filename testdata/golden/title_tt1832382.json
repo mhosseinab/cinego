@@ -1,0 +1,56 @@
+{
+  "id": "tt1832382",
+  "kind": "movie",
+  "primaryTitle": "A Separation",
+  "originalTitle": "جدایی نادر از سیمین",
+  "startYear": 2011,
+  "runtimeMinutes": 123,
+  "genres": [
+    "Drama"
+  ],
+  "rating": 8.3,
+  "votes": 260000,
+  "directors": [
+    {
+      "id": "nm1410815",
+      "name": "Asghar Farhadi"
+    }
+  ],
+  "writers": [
+    {
+      "id": "nm1410815",
+      "name": "Asghar Farhadi"
+    }
+  ],
+  "principals": [
+    {
+      "id": "nm1410815",
+      "name": "Asghar Farhadi",
+      "category": "director"
+    },
+    {
+      "id": "nm1185596",
+      "name": "لیلا حاتمی",
+      "category": "actress",
+      "characters": [
+        "Simin",
+        "سیمین"
+      ]
+    }
+  ],
+  "alternateTitles": [
+    {
+      "title": "Une séparation",
+      "region": "FR",
+      "language": "fr",
+      "types": [
+        "imdbDisplay"
+      ]
+    },
+    {
+      "title": "انفصال نادر وسيمين",
+      "region": "EG",
+      "language": "ar"
+    }
+  ]
+}

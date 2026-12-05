@@ -1,0 +1,218 @@
+# imdbgo
+
+One static Go binary that downloads IMDb's non-commercial datasets, imports
+them into a local SQLite database, and looks up and searches titles and people,
+from the command line or a read-only HTTP API.
+
+> **Data licence.** IMDb data is for personal and non-commercial use only,
+> under IMDb's terms (https://developer.imdb.com/non-commercial-datasets/).
+> imdbgo grants no rights to the data. The same notice is printed by
+> `imdbgo --help` and returned by `GET /healthz`.
+
+The imdbgo source code is MIT-licensed. See [PROVENANCE.md](PROVENANCE.md) for
+how it was built (clean room: no cinemagoer code was used).
+
+## Install
+
+From source (Go 1.26, no C compiler needed, `CGO_ENABLED=0`):
+
+```bash
+go install github.com/mhosseinab/cinego/cmd/imdbgo@latest
+```
+
+Or build release binaries for linux/amd64, linux/arm64 and darwin/arm64 into `dist/`:
+
+```bash
+make dist
+```
+
+Or the container image (`FROM scratch`, CA certificates included):
+
+```bash
+docker build -t imdbgo .
+```
+
+```bash
+docker run --rm -v imdb:/data imdbgo refresh
+```
+
+```bash
+docker run --rm -v imdb:/data -p 8080:8080 imdbgo
+```
+
+## Commands
+
+Global flags: `--db URI` (default `sqlite://imdb.db`, env `IMDBGO_DB`),
+`--log-format text|json`, `--log-level debug|info|warn|error`.
+`--dir` defaults to `data` (env `IMDBGO_DIR`).
+
+Database URIs: `sqlite:///abs/path.db`, `sqlite://relative.db` or a bare path.
+`postgres://…` is reserved for a future Postgres backend and is rejected by
+this build.
+
+`--only` takes a comma-separated list of `basics,akas,ratings,episode,crew,principals,names`
+(full names such as `title.ratings` also work).
+
+### download
+
+```bash
+imdbgo download --dir ./data [--only ratings,basics]
+```
+
+Each file is written to `NAME.part` and renamed once complete. ETag and
+Last-Modified are kept in `NAME.meta.json`; on the next run an unchanged file
+is skipped (`304 Not Modified`), and an interrupted download resumes with a
+`Range` request if the server still has the same version.
+
+### import
+
+```bash
+imdbgo import --dir ./data --db sqlite:///var/lib/imdb/imdb.db [--only ratings]
+```
+
+Streams each `.tsv.gz` (nothing is loaded whole into memory), inserts in
+batched transactions, builds indexes and the search index after the load, then
+renames the new file over the old one. Readers never see a half-loaded
+database. With `--only`, the other datasets are copied from the existing
+database. Prints the row count for each file.
+
+### get
+
+```bash
+imdbgo get title tt0133093 [--format json|text]
+```
+
+```bash
+imdbgo get name nm0000206 --format json
+```
+
+### search
+
+```bash
+imdbgo search title "the matrix" --kind movie --year 1999 --limit 5
+```
+
+```bash
+imdbgo search name "keanu reeves" --limit 5
+```
+
+Search covers primary, original and alternate titles, is case- and
+diacritic-insensitive (`les miserables` finds *Les Misérables*; Arabic
+harakat and Arabic/Persian letter variants such as `ي`/`ی` and `ك`/`ک` are
+folded), treats the last word as a prefix, and ranks exact matches first, then
+by number of votes.
+
+### refresh
+
+```bash
+imdbgo refresh --dir ./data --db sqlite:///var/lib/imdb/imdb.db [--force]
+```
+
+Download, then import and swap. If no file changed and the database exists,
+the import is skipped.
+
+### serve
+
+```bash
+imdbgo serve --db sqlite:///var/lib/imdb/imdb.db --addr 127.0.0.1:8080
+```
+
+Read-only: the database is opened with `mode=ro&immutable=1` and
+`query_only`. When `refresh` swaps in a new file, the server notices on the
+next request and switches over; requests in flight finish on the old file.
+SIGINT/SIGTERM shut it down gracefully.
+
+## HTTP API
+
+All responses are JSON. Field names are camelCase and stable. Ratings are
+numbers from 0 to 10, votes are integers, and absent values are omitted (never
+`""` or `0`). Errors are `{"error": "..."}`.
+
+| Route | Status codes |
+| --- | --- |
+| `GET /titles/{tt}` | 200; 400 if the id doesn't match `^tt\d{7,10}$`; 404 if unknown |
+| `GET /names/{nm}` | 200; 400 if the id doesn't match `^nm\d{7,10}$`; 404 if unknown |
+| `GET /search/titles?q=&kind=&year=&limit=` | 200; 400 if `q` is missing or `year`/`limit` (1–100) is invalid |
+| `GET /search/names?q=&limit=` | 200; 400 as above |
+| `GET /healthz` | 200 with import time, per-file row counts and the licence notice |
+
+```bash
+curl -s localhost:8080/titles/tt0133093
+```
+
+```json
+{
+  "id": "tt0133093",
+  "kind": "movie",
+  "primaryTitle": "The Matrix",
+  "originalTitle": "The Matrix",
+  "startYear": 1999,
+  "runtimeMinutes": 136,
+  "genres": ["Action", "Sci-Fi"],
+  "rating": 8.7,
+  "votes": 2100000,
+  "directors": [{"id": "nm0905154", "name": "Lana Wachowski"}, {"id": "nm0905152", "name": "Lilly Wachowski"}],
+  "writers": [{"id": "nm0905152", "name": "Lilly Wachowski"}, {"id": "nm0905154", "name": "Lana Wachowski"}],
+  "principals": [
+    {"id": "nm0000206", "name": "Keanu Reeves", "category": "actor", "characters": ["Neo"]},
+    {"id": "nm0905152", "name": "Lilly Wachowski", "category": "writer", "job": "written by"}
+  ],
+  "alternateTitles": [
+    {"title": "Матрица", "region": "RU", "types": ["imdbDisplay"]},
+    {"title": "ماتریکس", "region": "IR", "language": "fa", "types": ["imdbDisplay"]},
+    {"title": "The Matrix", "types": ["original"], "isOriginalTitle": true}
+  ]
+}
+```
+
+(Shortened; values here are from the test fixtures.) Episodes also carry
+`"episodeOf": {"seriesId": "tt…", "season": 1, "episode": 2}` and series carry
+`"episodeCount"`.
+
+```bash
+curl -s 'localhost:8080/search/titles?q=the+matrix&kind=movie&year=1999&limit=1'
+```
+
+```json
+{"results": [{"id": "tt0133093", "kind": "movie", "primaryTitle": "The Matrix", "originalTitle": "The Matrix", "startYear": 1999, "rating": 8.7, "votes": 2100000, "exactMatch": true}]}
+```
+
+```bash
+curl -s localhost:8080/healthz
+```
+
+```json
+{"status": "ok", "importedAt": "2026-12-05T15:39:29Z", "files": {"name.basics": 9, "title.akas": 9, "title.basics": 11, "title.crew": 4, "title.episode": 3, "title.principals": 7, "title.ratings": 8}, "license": "IMDb data is for personal and non-commercial use only, ..."}
+```
+
+For an n8n HTTP Request node: `GET http://imdbgo:8080/titles/{{$json.imdbId}}`
+and read `rating`, `votes`, `primaryTitle`, `startYear`, `runtimeMinutes`,
+`genres`. A 404 means the id is not in the dataset (e.g. too new).
+
+## Cron
+
+IMDb refreshes the files daily. A crontab entry that refreshes at 04:17 and
+logs as JSON:
+
+```cron
+17 4 * * * /usr/local/bin/imdbgo refresh --dir /var/lib/imdb/files --db sqlite:///var/lib/imdb/imdb.db --log-format json >> /var/log/imdbgo.log 2>&1
+```
+
+A running `imdbgo serve` on the same database path picks up the new file
+without a restart. Keep enough free disk for two databases plus the downloaded
+files during a refresh.
+
+## Full-dataset numbers
+
+FULL_DATASET_NUMBERS
+
+## Development
+
+```bash
+make check
+```
+
+runs build, `go vet`, `golangci-lint`, `go test -race` and `govulncheck`.
+Tests use the small fixtures in `testdata/fixtures` and never touch the
+network (the downloader is tested against `httptest`). Regenerate golden JSON
+with `go test ./internal/store -update`.

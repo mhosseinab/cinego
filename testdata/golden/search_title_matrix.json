@@ -1,0 +1,31 @@
+[
+  {
+    "id": "tt0133093",
+    "kind": "movie",
+    "primaryTitle": "The Matrix",
+    "originalTitle": "The Matrix",
+    "startYear": 1999,
+    "rating": 8.7,
+    "votes": 2100000,
+    "exactMatch": true
+  },
+  {
+    "id": "tt0106062",
+    "kind": "movie",
+    "primaryTitle": "Matrix",
+    "originalTitle": "Matrix",
+    "startYear": 1993,
+    "rating": 4.5,
+    "votes": 120,
+    "exactMatch": true
+  },
+  {
+    "id": "tt0234215",
+    "kind": "movie",
+    "primaryTitle": "The Matrix Reloaded",
+    "originalTitle": "The Matrix Reloaded",
+    "startYear": 2003,
+    "rating": 7.2,
+    "votes": 650000
+  }
+]
