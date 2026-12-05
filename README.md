@@ -234,3 +234,15 @@ runs build, `go vet`, `golangci-lint`, `go test -race` and `govulncheck`.
 Tests use the small fixtures in `testdata/fixtures` and never touch the
 network (the downloader is tested against `httptest`). Regenerate golden JSON
 with `go test ./internal/store -update`.
+
+## Releasing
+
+Releases are built by CI (`.github/workflows/release.yml`). Pushing a `v*`
+tag that is on `main` runs every check, builds linux/amd64, linux/arm64 and
+darwin/arm64, packs each binary with README, LICENSE and PROVENANCE, writes
+`SHA256SUMS` and publishes the GitHub release. Notes come from
+`docs/release-notes/<tag>.md` if it exists; otherwise GitHub generates them.
+
+```bash
+git checkout main && git pull && git tag -a v0.1.0 -m "cinego v0.1.0" && git push origin v0.1.0
+```
