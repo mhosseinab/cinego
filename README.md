@@ -204,20 +204,45 @@ files during a refresh.
 
 ## Full-dataset numbers
 
-Measured once by hand on 2026-12-05 (4 vCPU, 15 GB RAM, SSD, Linux amd64):
+Measured by hand on 2026-12-05 against the real datasets (4 vCPU, 15 GB RAM,
+SSD, Linux amd64, cinego built from `main`).
+
+### How long it takes
+
+| | First run | Daily update |
+| --- | --- | --- |
+| What happens | download all 7 files (1.9 GB), full import | download the files IMDb republished, full import, atomic swap |
+| Download | ~15 s on a fast link | same: IMDb republishes every file daily |
+| Import | **21 min 34 s** | **21 min 34 s** |
+| Downtime for `serve` | none (no database yet) | **none**: the old database keeps serving until the swap |
+| Disk needed | 1.9 GB files + 16.3 GB database | files + old and new database side by side (about 35 GB) |
+
+A daily update is a full rebuild because IMDb republishes every file each day.
+If nothing changed since the last run, `refresh` skips the import and
+finishes in seconds.
+
+### Where the import time goes
+
+| Step | Time | Notes |
+| --- | --- | --- |
+| Load the 7 files | 12 min 59 s | 218M rows; search text is folded and staged while loading |
+| Build indexes | 1 min 46 s | |
+| Name popularity | 59 s | votes of each person's known-for titles |
+| Search index | 9 min 1 s | 40M distinct folded titles into SQLite FTS5 |
+| ANALYZE | 7 s | sampled |
+
+Before the import was tuned it took 36 min 27 s; parsing on its own goroutine,
+folding search text once in Go and sampling `ANALYZE` brought it to 21 min 34 s
+(−41%) with identical query results.
+
+### Size and speed
 
 | | |
 | --- | --- |
-| Binary size (linux/amd64, stripped) | 13.9 MB (arm64 13.2 MB, darwin/arm64 13.3 MB) |
-| Downloaded files | 1.9 GB |
-| Database size | 16.3 GB |
-| `refresh` total | 36 min 43 s (download ~15 s, import 36 min 27 s) |
-| Rows | basics 13.0M, akas 60.8M, ratings 1.7M, episode 10.1M, crew 13.0M, principals 103.2M, names 15.9M |
-| Import breakdown | load 9 min 23 s; indexes 2 min 17 s; popularity 1 min 13 s; search index 19 min 53 s; ANALYZE 3 min 36 s |
-| `get title tt0133093` | ~25 ms for the whole process; ~9 ms over HTTP |
-
-Free disk during a refresh: downloaded files + old database + new database
-(about 35 GB with today's data).
+| Rows | principals 103.2M, akas 60.8M, names 15.9M, basics 13.0M, crew 13.0M, episode 10.1M, ratings 1.7M |
+| Database | 16.3 GB |
+| Binary | 13.9 MB linux/amd64 (13.2 MB linux/arm64, 13.3 MB darwin/arm64), static, stripped |
+| `get title tt0133093` | ~25 ms for the whole CLI process; ~9 ms over HTTP |
 
 Note: IMDb often stores non-Latin original titles in transliteration (for
 example *A Separation* is `Jodaeiye Nader az Simin`). Search finds a Persian
