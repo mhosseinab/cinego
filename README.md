@@ -209,17 +209,13 @@ SSD, Linux amd64, cinego built from `main`).
 
 ### How long it takes
 
-| | First run | Daily update |
-| --- | --- | --- |
-| What happens | download all 7 files (1.9 GB), full import | download the files IMDb republished, full import, atomic swap |
-| Download | ~15 s on a fast link | same: IMDb republishes every file daily |
-| Import | **21 min 34 s** | **21 min 34 s** |
-| Downtime for `serve` | none (no database yet) | **none**: the old database keeps serving until the swap |
-| Disk needed | 1.9 GB files + 16.3 GB database | files + old and new database side by side (about 35 GB) |
-
-A daily update is a full rebuild because IMDb republishes every file each day.
-If nothing changed since the last run, `refresh` skips the import and
-finishes in seconds.
+`refresh` takes about **22 minutes**: the download takes about 15 s on a fast
+link, and the import **21 min 34 s**. Each daily run is a full rebuild, because
+IMDb republishes every file each day. A running `serve` keeps answering from the
+old database until the new one is swapped in, so there is no downtime. If no
+file changed since the last run, `refresh` skips the import and finishes in
+seconds. During a refresh, keep about 35 GB free: the downloaded files plus the
+old and new database side by side.
 
 ### Where the import time goes
 
@@ -230,10 +226,6 @@ finishes in seconds.
 | Name popularity | 59 s | votes of each person's known-for titles |
 | Search index | 9 min 1 s | 40M distinct folded titles into SQLite FTS5 |
 | ANALYZE | 7 s | sampled |
-
-Before the import was tuned it took 36 min 27 s; parsing on its own goroutine,
-folding search text once in Go and sampling `ANALYZE` brought it to 21 min 34 s
-(−41%) with identical query results.
 
 ### Size and speed
 

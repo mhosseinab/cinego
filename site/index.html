@@ -93,18 +93,7 @@ cinego search name "keanu reeves"</code></pre>
   <section id="numbers">
     <h2>With the full datasets</h2>
     <p>Measured on a 4-vCPU Linux machine with all seven files (December 2026).</p>
-    <div class="timeline">
-      <div class="step">
-        <span class="tag">First run</span>
-        <b>~22 min</b>
-        <p>Download 1.9 GB (about 15 s on a fast link), then import 218M rows into a 16.3 GB database.</p>
-      </div>
-      <div class="step">
-        <span class="tag">Daily update</span>
-        <b>~22 min, zero downtime</b>
-        <p>IMDb republishes every file daily, so each update is a fresh import. The old database keeps serving until the new one is swapped in. If nothing changed, it's done in seconds.</p>
-      </div>
-    </div>
+    <p>A refresh takes about 22 minutes, every time: IMDb republishes every file daily, so each run is a fresh import. The running server keeps answering until the new database is swapped in, so there is no downtime.</p>
     <ul class="stats">
       <li><b>218M</b><span>rows from 7 files</span></li>
       <li><b>21.5 min</b><span>full import</span></li>
