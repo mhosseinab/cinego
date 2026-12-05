@@ -1,0 +1,53 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Tag must be on main
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: latest
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+      - name: Build binaries
+        run: make dist VERSION="$GITHUB_REF_NAME"
+
+      - name: Package and checksum
+        working-directory: dist
+        run: |
+          for f in cinego-*-*64; do
+            tar czf "$f.tar.gz" "$f" -C .. README.md LICENSE PROVENANCE.md
+          done
+          sha256sum *.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="docs/release-notes/$GITHUB_REF_NAME.md"
+          if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "cinego $GITHUB_REF_NAME" "$@" \
+            dist/cinego-*.tar.gz dist/SHA256SUMS
