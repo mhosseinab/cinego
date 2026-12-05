@@ -1,0 +1,106 @@
+{
+  "id": "tt0133093",
+  "kind": "movie",
+  "primaryTitle": "The Matrix",
+  "originalTitle": "The Matrix",
+  "startYear": 1999,
+  "runtimeMinutes": 136,
+  "genres": [
+    "Action",
+    "Sci-Fi"
+  ],
+  "rating": 8.7,
+  "votes": 2100000,
+  "directors": [
+    {
+      "id": "nm0905154",
+      "name": "Lana Wachowski"
+    },
+    {
+      "id": "nm0905152",
+      "name": "Lilly Wachowski"
+    }
+  ],
+  "writers": [
+    {
+      "id": "nm0905152",
+      "name": "Lilly Wachowski"
+    },
+    {
+      "id": "nm0905154",
+      "name": "Lana Wachowski"
+    }
+  ],
+  "principals": [
+    {
+      "id": "nm0000206",
+      "name": "Keanu Reeves",
+      "category": "actor",
+      "characters": [
+        "Neo"
+      ]
+    },
+    {
+      "id": "nm0000401",
+      "name": "Laurence Fishburne",
+      "category": "actor",
+      "characters": [
+        "Morpheus"
+      ]
+    },
+    {
+      "id": "nm0905154",
+      "name": "Lana Wachowski",
+      "category": "director"
+    },
+    {
+      "id": "nm0905152",
+      "name": "Lilly Wachowski",
+      "category": "writer",
+      "job": "written by"
+    }
+  ],
+  "alternateTitles": [
+    {
+      "title": "The Matrix",
+      "region": "US",
+      "types": [
+        "imdbDisplay"
+      ]
+    },
+    {
+      "title": "Матрица",
+      "region": "RU",
+      "types": [
+        "imdbDisplay"
+      ]
+    },
+    {
+      "title": "ماتریکس",
+      "region": "IR",
+      "language": "fa",
+      "types": [
+        "imdbDisplay"
+      ]
+    },
+    {
+      "title": "The Matrix",
+      "types": [
+        "original"
+      ],
+      "isOriginalTitle": true
+    },
+    {
+      "title": "Matrix",
+      "region": "FR",
+      "language": "fr",
+      "types": [
+        "imdbDisplay"
+      ],
+      "attributes": [
+        "literal title",
+        "alternative spelling"
+      ]
+    }
+  ]
+}

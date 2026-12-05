@@ -1,0 +1,18 @@
+{
+  "id": "tt5555556",
+  "kind": "tvEpisode",
+  "primaryTitle": "Épisode 1",
+  "originalTitle": "Épisode 1",
+  "startYear": 2018,
+  "runtimeMinutes": 58,
+  "genres": [
+    "Drama"
+  ],
+  "rating": 7.5,
+  "votes": 300,
+  "episodeOf": {
+    "seriesId": "tt5555555",
+    "season": 1,
+    "episode": 1
+  }
+}
