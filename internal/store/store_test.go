@@ -235,6 +235,12 @@ func TestImportOnlyKeepsOtherTables(t *testing.T) {
 	if hits, _ := db.SearchTitles(ctx, TitleQuery{Q: "separation"}); len(hits) != 1 {
 		t.Errorf("search index rebuilt: %+v", hits)
 	}
+	if hits, _ := db.SearchTitles(ctx, TitleQuery{Q: "ماتریکس"}); len(hits) != 1 {
+		t.Errorf("aka search text carried over: %+v", hits)
+	}
+	if hits, _ := db.SearchNames(ctx, "keanu reeves", 5); len(hits) != 2 || !hits[0].ExactMatch {
+		t.Errorf("name search carried over: %+v", hits)
+	}
 }
 
 func TestImportErrors(t *testing.T) {

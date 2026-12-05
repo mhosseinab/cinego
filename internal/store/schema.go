@@ -30,20 +30,38 @@ CREATE INDEX principals_title ON principals(title_id);
 CREATE INDEX known_for_name ON known_for(name_id);
 `
 
-const schemaSearch = `
+// Created before the load: the loader writes folded search text as it streams.
+// title_stage is a TEMP table (separate file, discarded on close) so it leaves
+// no free pages behind in the published database.
+const schemaSearchTables = `
 CREATE VIRTUAL TABLE title_search USING fts5(text, title_id UNINDEXED, tokenize = 'unicode61 remove_diacritics 2');
 CREATE VIRTUAL TABLE name_search USING fts5(text, name_id UNINDEXED, tokenize = 'unicode61 remove_diacritics 2');
-INSERT INTO title_search(text, title_id)
-	SELECT DISTINCT cinego_fold(t), id FROM (
-		SELECT id, primary_title AS t FROM titles
-		UNION ALL SELECT id, original_title FROM titles
-		UNION ALL SELECT title_id, title FROM akas)
-	WHERE t IS NOT NULL AND cinego_fold(t) <> '';
-INSERT INTO name_search(text, name_id)
-	SELECT cinego_fold(name), id FROM names WHERE name IS NOT NULL AND cinego_fold(name) <> '';
+CREATE TEMP TABLE title_stage (title_id INTEGER NOT NULL, text TEXT NOT NULL);
+`
+
+// Fallbacks for datasets copied from the previous database instead of loaded.
+const (
+	stageFromTitles = `INSERT INTO title_stage
+	SELECT id, f FROM (SELECT id, cinego_fold(primary_title) AS f FROM titles
+		UNION SELECT id, cinego_fold(original_title) FROM titles) WHERE f IS NOT NULL AND f <> ''`
+	stageFromAkas = `INSERT INTO title_stage
+	SELECT title_id, f FROM (SELECT DISTINCT title_id, cinego_fold(title) AS f FROM akas) WHERE f IS NOT NULL AND f <> ''`
+	namesFromNames = `INSERT INTO name_search(text, name_id)
+	SELECT f, id FROM (SELECT id, cinego_fold(name) AS f FROM names) WHERE f IS NOT NULL AND f <> ''`
+)
+
+// The stage holds titles already de-duplicated within each file; DISTINCT
+// removes the remaining cross-file duplicates (an alternate title equal to the
+// primary title) with a plain sort, no per-row function calls.
+const schemaSearch = `
+INSERT INTO title_search(text, title_id) SELECT DISTINCT text, title_id FROM title_stage;
+DROP TABLE title_stage;
 INSERT INTO title_search(title_search) VALUES ('optimize');
 INSERT INTO name_search(name_search) VALUES ('optimize');
 `
+
+// A sampled ANALYZE: the planner only needs rough statistics.
+const schemaAnalyze = `PRAGMA analysis_limit = 1000; ANALYZE;`
 
 // Popularity orders name search: total votes of the titles a person is known for.
 const schemaPopularity = `
