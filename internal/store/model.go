@@ -4,23 +4,23 @@ package store
 
 // Title is the full record returned by `get title` and GET /titles/{tt}.
 type Title struct {
-	ID              string       `json:"id"`
-	Kind            string       `json:"kind,omitempty"`
-	PrimaryTitle    string       `json:"primaryTitle,omitempty"`
-	OriginalTitle   string       `json:"originalTitle,omitempty"`
-	IsAdult         bool         `json:"isAdult,omitempty"`
-	StartYear       int          `json:"startYear,omitempty"`
-	EndYear         int          `json:"endYear,omitempty"`
-	RuntimeMinutes  int          `json:"runtimeMinutes,omitempty"`
-	Genres          []string     `json:"genres,omitempty"`
-	Rating          *float64     `json:"rating,omitempty"`
-	Votes           int64        `json:"votes,omitempty"`
-	EpisodeOf       *EpisodeOf   `json:"episodeOf,omitempty"`
-	EpisodeCount    int          `json:"episodeCount,omitempty"`
-	Directors       []PersonRef  `json:"directors,omitempty"`
-	Writers         []PersonRef  `json:"writers,omitempty"`
-	Principals      []Principal  `json:"principals,omitempty"`
-	AlternateTitles []AltTitle   `json:"alternateTitles,omitempty"`
+	ID              string      `json:"id"`
+	Kind            string      `json:"kind,omitempty"`
+	PrimaryTitle    string      `json:"primaryTitle,omitempty"`
+	OriginalTitle   string      `json:"originalTitle,omitempty"`
+	IsAdult         bool        `json:"isAdult,omitempty"`
+	StartYear       int         `json:"startYear,omitempty"`
+	EndYear         int         `json:"endYear,omitempty"`
+	RuntimeMinutes  int         `json:"runtimeMinutes,omitempty"`
+	Genres          []string    `json:"genres,omitempty"`
+	Rating          *float64    `json:"rating,omitempty"`
+	Votes           int64       `json:"votes,omitempty"`
+	EpisodeOf       *EpisodeOf  `json:"episodeOf,omitempty"`
+	EpisodeCount    int         `json:"episodeCount,omitempty"`
+	Directors       []PersonRef `json:"directors,omitempty"`
+	Writers         []PersonRef `json:"writers,omitempty"`
+	Principals      []Principal `json:"principals,omitempty"`
+	AlternateTitles []AltTitle  `json:"alternateTitles,omitempty"`
 }
 
 // EpisodeOf links an episode to its series.

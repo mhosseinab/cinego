@@ -111,7 +111,7 @@ func Import(ctx context.Context, o ImportOptions) ([]FileReport, error) {
 		return nil, err
 	}
 	defer func() { _ = conn.Close() }()
-	if _, err := conn.ExecContext(ctx, schemaTables); err != nil {
+	if _, err := conn.ExecContext(ctx, schemaTables+schemaSearchTables); err != nil {
 		return nil, fmt.Errorf("schema: %w", err)
 	}
 
@@ -141,6 +141,11 @@ func Import(ctx context.Context, o ImportOptions) ([]FileReport, error) {
 			if err != nil {
 				return nil, fmt.Errorf("copy %s from previous database: %w", d.Name, err)
 			}
+			if q := searchFallback[d.Name]; q != "" {
+				if _, err := conn.ExecContext(ctx, q); err != nil {
+					return nil, fmt.Errorf("search text for copied %s: %w", d.Name, err)
+				}
+			}
 		} else {
 			continue
 		}
@@ -158,7 +163,7 @@ func Import(ctx context.Context, o ImportOptions) ([]FileReport, error) {
 		{"indexes", schemaIndexes},
 		{"popularity", schemaPopularity},
 		{"search", schemaSearch},
-		{"analyze", "ANALYZE"},
+		{"analyze", schemaAnalyze},
 	} {
 		t := time.Now()
 		if _, err := conn.ExecContext(ctx, step.sql); err != nil {
@@ -189,6 +194,14 @@ func Import(ctx context.Context, o ImportOptions) ([]FileReport, error) {
 	_ = syncFile(filepath.Dir(o.DBPath))
 	log.Info("database swapped in", "path", o.DBPath)
 	return reports, nil
+}
+
+// searchFallback fills the search tables for a dataset copied from the
+// previous database, where the loader did not see its rows.
+var searchFallback = map[string]string{
+	"title.basics": stageFromTitles,
+	"title.akas":   stageFromAkas,
+	"name.basics":  namesFromNames,
 }
 
 func syncFile(p string) error {
@@ -233,7 +246,11 @@ type batch struct {
 
 func (b *batch) sqlFor(rows int) string {
 	row := "(" + strings.TrimSuffix(strings.Repeat("?,", b.ncols), ",") + ")"
-	return "INSERT OR IGNORE INTO " + b.table + " VALUES " + strings.TrimSuffix(strings.Repeat(row+",", rows), ",")
+	verb := "INSERT OR IGNORE INTO "
+	if b.table == "title_stage" || b.table == "name_search" {
+		verb = "INSERT INTO " // FTS5 and the stage take no conflict clause
+	}
+	return verb + b.table + " VALUES " + strings.TrimSuffix(strings.Repeat(row+",", rows), ",")
 }
 
 func (b *batch) add(ctx context.Context, vals ...any) error {
@@ -290,17 +307,70 @@ func (l *loader) commit() error {
 	return l.tx.Commit()
 }
 
-func (l *loader) emit(table string, vals ...any) error {
-	return l.batches[table].add(l.ctx, vals...)
-}
-
 var tableCols = map[string]int{
 	"titles": 9, "akas": 8, "ratings": 3, "episodes": 4, "crew": 4,
 	"principals": 6, "names": 6, "known_for": 3,
+	"title_stage": 2, "name_search": 2,
 }
 
-func loadFile(ctx context.Context, conn *sql.Conn, o ImportOptions, d Dataset) (FileReport, error) {
-	rep := FileReport{File: d.Name}
+// rec is one row for one table, produced by the parser goroutine.
+type rec struct {
+	table string
+	vals  []any
+}
+
+// chunk is a group of parsed lines handed from the parser to the writer.
+type chunk struct {
+	recs    []rec
+	rows    int64
+	skipped int64
+	err     error
+}
+
+const chunkLines = 4096
+
+// parse reads, converts and folds records on its own goroutine, so that
+// decompression, parsing and text folding overlap with SQLite writes.
+func parse(ctx context.Context, r *tsv.Reader, d Dataset, path string, out chan<- chunk) {
+	defer close(out)
+	c := &converter{}
+	cur := chunk{}
+	send := func() bool {
+		select {
+		case out <- cur:
+			cur = chunk{recs: make([]rec, 0, len(cur.recs))}
+			return true
+		case <-ctx.Done():
+			return false
+		}
+	}
+	lines := 0
+	for {
+		f, err := r.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			cur.err = fmt.Errorf("%s line %d: %w", path, r.Line(), err)
+			send()
+			return
+		}
+		if len(f) != len(d.Header) {
+			cur.skipped++
+		} else if c.convert(&cur, d.Name, f) {
+			cur.rows++
+		} else {
+			cur.skipped++
+		}
+		if lines++; lines%chunkLines == 0 && !send() {
+			return
+		}
+	}
+	send()
+}
+
+func loadFile(ctx context.Context, conn *sql.Conn, o ImportOptions, d Dataset) (rep FileReport, err error) {
+	rep = FileReport{File: d.Name}
 	path := filepath.Join(o.Dir, d.FileName())
 	r, err := tsv.Open(path)
 	if err != nil {
@@ -311,7 +381,7 @@ func loadFile(ctx context.Context, conn *sql.Conn, o ImportOptions, d Dataset) (
 		return rep, fmt.Errorf("%s: unexpected header %v, want %v", path, r.Header, d.Header)
 	}
 	l := &loader{ctx: ctx, conn: conn, batches: map[string]*batch{}}
-	for _, t := range d.Tables {
+	for _, t := range append(slices.Clone(d.Tables), searchTables[d.Name]...) {
 		b := &batch{conn: conn, table: t, ncols: tableCols[t]}
 		b.perStmt = 32000 / b.ncols / 10 // well under SQLite's 32766 variable limit
 		b.full, err = conn.PrepareContext(ctx, b.sqlFor(b.perStmt))
@@ -321,35 +391,37 @@ func loadFile(ctx context.Context, conn *sql.Conn, o ImportOptions, d Dataset) (
 		defer func() { _ = b.full.Close() }()
 		l.batches[t] = b
 	}
+
+	pctx, cancel := context.WithCancel(ctx)
+	chunks := make(chan chunk, 8)
+	go parse(pctx, r, d, path, chunks)
+	defer func() {
+		cancel()
+		for range chunks { // let the parser exit before the reader is closed
+		}
+	}()
+
 	if err := l.begin(); err != nil {
 		return rep, err
 	}
-	inTx := 0
-	for {
-		f, err := r.Next()
-		if errors.Is(err, io.EOF) {
-			break
-		}
+	defer func() {
 		if err != nil {
 			_ = l.tx.Rollback()
-			return rep, fmt.Errorf("%s line %d: %w", path, r.Line(), err)
 		}
-		if len(f) != len(d.Header) {
-			rep.Skipped++
-			continue
+	}()
+	var inTx int64
+	for c := range chunks {
+		if c.err != nil {
+			return rep, c.err
 		}
-		okRow, err := convert(l, d.Name, f)
-		if err != nil {
-			_ = l.tx.Rollback()
-			return rep, fmt.Errorf("%s line %d: %w", path, r.Line(), err)
+		for _, x := range c.recs {
+			if err := l.batches[x.table].add(ctx, x.vals...); err != nil {
+				return rep, err
+			}
 		}
-		if !okRow {
-			rep.Skipped++
-			continue
-		}
-		rep.Rows++
-		inTx++
-		if inTx >= o.BatchRows {
+		rep.Rows += c.rows
+		rep.Skipped += c.skipped
+		if inTx += c.rows; inTx >= int64(o.BatchRows) {
 			if err := l.commit(); err != nil {
 				return rep, err
 			}
@@ -362,7 +434,17 @@ func loadFile(ctx context.Context, conn *sql.Conn, o ImportOptions, d Dataset) (
 			inTx = 0
 		}
 	}
+	if err := ctx.Err(); err != nil {
+		return rep, err
+	}
 	return rep, l.commit()
+}
+
+// searchTables are the search tables each dataset feeds while it loads.
+var searchTables = map[string][]string{
+	"title.basics": {"title_stage"},
+	"title.akas":   {"title_stage"},
+	"name.basics":  {"name_search"},
 }
 
 func jsonList(s string) any {
@@ -382,82 +464,109 @@ func boolInt(s string) any {
 	return nil
 }
 
+// converter keeps the little state needed to drop duplicate search text: the
+// files are sorted by id, so only the current title's folded titles are kept.
+type converter struct {
+	akaID   int64
+	akaSeen map[string]struct{}
+}
+
+func emit(c *chunk, table string, vals ...any) {
+	c.recs = append(c.recs, rec{table: table, vals: vals})
+}
+
 // convert maps one record to rows; it reports false for a malformed id.
-func convert(l *loader, file string, f []string) (bool, error) {
+func (cv *converter) convert(c *chunk, file string, f []string) bool {
 	switch file {
 	case "title.basics":
 		id, ok := tsv.ID(f[0], "tt")
 		if !ok {
-			return false, nil
+			return false
 		}
-		return true, l.emit("titles", id, tsv.Str(f[1]), tsv.Str(f[2]), tsv.Str(f[3]), boolInt(f[4]),
+		emit(c, "titles", id, tsv.Str(f[1]), tsv.Str(f[2]), tsv.Str(f[3]), boolInt(f[4]),
 			tsv.Int(f[5]), tsv.Int(f[6]), tsv.Int(f[7]), jsonList(f[8]))
+		p := foldField(f[2])
+		if p != "" {
+			emit(c, "title_stage", id, p)
+		}
+		if o := foldField(f[3]); o != "" && o != p {
+			emit(c, "title_stage", id, o)
+		}
 	case "title.akas":
 		id, ok := tsv.ID(f[0], "tt")
 		if !ok {
-			return false, nil
+			return false
 		}
 		// types/attributes are arrays; accept \x02 as a separator too and store
 		// them comma-separated like every other list field.
-		return true, l.emit("akas", id, tsv.Int(f[1]), tsv.Str(f[2]), tsv.Str(f[3]), tsv.Str(f[4]),
+		emit(c, "akas", id, tsv.Int(f[1]), tsv.Str(f[2]), tsv.Str(f[3]), tsv.Str(f[4]),
 			jsonList(strings.ReplaceAll(f[5], "\x02", ",")), jsonList(strings.ReplaceAll(f[6], "\x02", ",")), boolInt(f[7]))
+		if id != cv.akaID || cv.akaSeen == nil {
+			cv.akaID, cv.akaSeen = id, map[string]struct{}{}
+		}
+		if t := foldField(f[2]); t != "" {
+			if _, dup := cv.akaSeen[t]; !dup {
+				cv.akaSeen[t] = struct{}{}
+				emit(c, "title_stage", id, t)
+			}
+		}
 	case "title.ratings":
 		id, ok := tsv.ID(f[0], "tt")
 		if !ok {
-			return false, nil
+			return false
 		}
-		return true, l.emit("ratings", id, tsv.Float(f[1]), tsv.Int(f[2]))
+		emit(c, "ratings", id, tsv.Float(f[1]), tsv.Int(f[2]))
 	case "title.episode":
 		id, ok1 := tsv.ID(f[0], "tt")
 		parent, ok2 := tsv.ID(f[1], "tt")
 		if !ok1 || !ok2 {
-			return false, nil
+			return false
 		}
-		return true, l.emit("episodes", id, parent, tsv.Int(f[2]), tsv.Int(f[3]))
+		emit(c, "episodes", id, parent, tsv.Int(f[2]), tsv.Int(f[3]))
 	case "title.crew":
 		id, ok := tsv.ID(f[0], "tt")
 		if !ok {
-			return false, nil
+			return false
 		}
 		for col, role := range []string{"director", "writer"} {
 			for i, p := range tsv.List(f[1+col]) {
-				pid, ok := tsv.ID(p, "nm")
-				if !ok {
-					continue
-				}
-				if err := l.emit("crew", id, role, int64(i), pid); err != nil {
-					return false, err
+				if pid, ok := tsv.ID(p, "nm"); ok {
+					emit(c, "crew", id, role, int64(i), pid)
 				}
 			}
 		}
-		return true, nil
 	case "title.principals":
 		id, ok1 := tsv.ID(f[0], "tt")
 		pid, ok2 := tsv.ID(f[2], "nm")
 		if !ok1 || !ok2 {
-			return false, nil
+			return false
 		}
-		return true, l.emit("principals", id, tsv.Int(f[1]), pid, tsv.Str(f[3]), tsv.Str(f[4]), tsv.Str(f[5]))
+		emit(c, "principals", id, tsv.Int(f[1]), pid, tsv.Str(f[3]), tsv.Str(f[4]), tsv.Str(f[5]))
 	case "name.basics":
 		id, ok := tsv.ID(f[0], "nm")
 		if !ok {
-			return false, nil
+			return false
 		}
-		if err := l.emit("names", id, tsv.Str(f[1]), tsv.Int(f[2]), tsv.Int(f[3]), jsonList(f[4]), nil); err != nil {
-			return false, err
+		emit(c, "names", id, tsv.Str(f[1]), tsv.Int(f[2]), tsv.Int(f[3]), jsonList(f[4]), nil)
+		if n := foldField(f[1]); n != "" {
+			emit(c, "name_search", n, id)
 		}
 		for i, t := range tsv.List(f[5]) {
-			tid, ok := tsv.ID(t, "tt")
-			if !ok {
-				continue
-			}
-			if err := l.emit("known_for", id, int64(i), tid); err != nil {
-				return false, err
+			if tid, ok := tsv.ID(t, "tt"); ok {
+				emit(c, "known_for", id, int64(i), tid)
 			}
 		}
-		return true, nil
+	default:
+		return false
 	}
-	return false, fmt.Errorf("unknown dataset %s", file)
+	return true
+}
+
+func foldField(s string) string {
+	if s == tsv.Null {
+		return ""
+	}
+	return normalize.Fold(s)
 }
 
 // FormatID renders a numeric id with its prefix, zero-padded to 7 digits as IMDb does.

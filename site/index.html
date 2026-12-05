@@ -92,10 +92,11 @@ cinego search name "keanu reeves"</code></pre>
 
   <section id="numbers">
     <h2>With the full datasets</h2>
-    <p>Measured once on a 4-vCPU Linux machine (December 2026):</p>
+    <p>Measured on a 4-vCPU Linux machine with all seven files (December 2026).</p>
+    <p>A refresh takes about 22 minutes, every time: IMDb republishes every file daily, so each run is a fresh import. The running server keeps answering until the new database is swapped in, so there is no downtime.</p>
     <ul class="stats">
       <li><b>218M</b><span>rows from 7 files</span></li>
-      <li><b>36 min</b><span>full import</span></li>
+      <li><b>21.5 min</b><span>full import</span></li>
       <li><b>16.3 GB</b><span>SQLite database</span></li>
       <li><b>~9 ms</b><span>title lookup over HTTP</span></li>
     </ul>
