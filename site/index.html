@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cinego — IMDb datasets in one Go binary</title>
+<meta name="description" content="cinego downloads IMDb's non-commercial datasets, imports them into SQLite, and looks up and searches titles and people from the command line or a read-only HTTP API.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e0a526'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='16' font-weight='700' text-anchor='middle' fill='%23141414'%3Ecg%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="wrap bar-inner">
+    <a class="brand" href="./"><span class="logo">cg</span> cinego</a>
+    <nav>
+      <a href="#quick-start">Quick start</a>
+      <a href="#api">HTTP API</a>
+      <a href="#news">News</a>
+      <a href="https://github.com/mhosseinab/cinego/releases">Downloads</a>
+      <a href="https://github.com/mhosseinab/cinego" aria-label="cinego on GitHub">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>IMDb's datasets, in one Go binary.</h1>
+    <p class="lead">
+      <strong>cinego</strong> downloads IMDb's non-commercial dataset files, imports them into a local
+      SQLite database, and looks up and searches titles and people from the command line or a
+      read-only HTTP API. No runtime, no C compiler, no external database.
+    </p>
+    <p class="actions">
+      <a class="btn primary" href="https://github.com/mhosseinab/cinego/releases">Download a release</a>
+      <a class="btn" href="https://github.com/mhosseinab/cinego#readme">Read the docs</a>
+    </p>
+  </section>
+
+  <section>
+    <ul class="features">
+      <li><h3>One static binary</h3><p>Pure Go with a CGO-free SQLite driver. Builds for linux/amd64, linux/arm64 and darwin/arm64, plus a <code>FROM scratch</code> container image.</p></li>
+      <li><h3>Safe daily refresh</h3><p>Skips files that haven't changed, resumes partial downloads, and swaps the new database in atomically. Readers never see a half-loaded database.</p></li>
+      <li><h3>Search that folds accents</h3><p>SQLite FTS5 over primary, original and alternate titles. <em>les miserables</em> finds <em>Les Misérables</em>, and Arabic and Persian letter variants match each other.</p></li>
+      <li><h3>Made for pipelines</h3><p>A small read-only JSON API with stable camelCase fields: get a title's rating, votes and facts by its <code>tt…</code> id.</p></li>
+      <li><h3>MIT licensed</h3><p>A clean-room implementation built from IMDb's published file descriptions. See <a href="https://github.com/mhosseinab/cinego/blob/main/PROVENANCE.md">PROVENANCE.md</a>.</p></li>
+    </ul>
+  </section>
+
+  <section class="notice">
+    <h2>Data licence</h2>
+    <p>
+      IMDb's data is for <strong>personal and non-commercial use only</strong>, under
+      <a href="https://developer.imdb.com/non-commercial-datasets/">IMDb's terms</a>. cinego grants
+      no rights to the data. It prints this notice in <code>--help</code> and returns it from
+      <code>/healthz</code>.
+    </p>
+    <p class="muted">cinego is an independent project. It is not affiliated with or endorsed by IMDb.</p>
+  </section>
+
+  <section id="quick-start">
+    <h2>Quick start</h2>
+    <p>Install it with Go 1.26, or download a binary from the <a href="https://github.com/mhosseinab/cinego/releases">releases page</a>:</p>
+    <pre><code>go install github.com/mhosseinab/cinego/cmd/cinego@latest</code></pre>
+    <p>Download the files, import them and swap the database in, in one step (re-run it daily from cron):</p>
+    <pre><code>cinego refresh --dir ./data --db sqlite://imdb.db</code></pre>
+    <p>Look things up:</p>
+    <pre><code>cinego get title tt0133093
+cinego search title "the matrix" --kind movie --year 1999 --limit 5
+cinego search name "keanu reeves"</code></pre>
+    <p>Serve the read-only API:</p>
+    <pre><code>cinego serve --db sqlite://imdb.db --addr 127.0.0.1:8080</code></pre>
+  </section>
+
+  <section id="api">
+    <h2>HTTP API</h2>
+    <table>
+      <thead><tr><th>Route</th><th>Returns</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /titles/{tt}</code></td><td>Title facts, <code>rating</code>, <code>votes</code>, alternate titles, principal cast and crew. 400 for a malformed id, 404 for an unknown one.</td></tr>
+        <tr><td><code>GET /names/{nm}</code></td><td>A person, with their professions and the titles they're known for.</td></tr>
+        <tr><td><code>GET /search/titles?q=&amp;kind=&amp;year=&amp;limit=</code></td><td>Exact matches first, then by number of votes.</td></tr>
+        <tr><td><code>GET /search/names?q=&amp;limit=</code></td><td>People by name.</td></tr>
+        <tr><td><code>GET /healthz</code></td><td>Import time, per-file row counts and the data licence.</td></tr>
+      </tbody>
+    </table>
+    <pre><code>$ curl -s localhost:8080/titles/tt0133093
+{"id":"tt0133093","kind":"movie","primaryTitle":"The Matrix","startYear":1999,
+ "runtimeMinutes":136,"genres":["Action","Sci-Fi"],"rating":8.7,"votes":2297996, …}</code></pre>
+    <p class="muted">Absent values are left out, never sent as <code>""</code> or <code>0</code>.</p>
+  </section>
+
+  <section id="numbers">
+    <h2>With the full datasets</h2>
+    <p>Measured once on a 4-vCPU Linux machine (December 2026):</p>
+    <ul class="stats">
+      <li><b>218M</b><span>rows from 7 files</span></li>
+      <li><b>36 min</b><span>full import</span></li>
+      <li><b>16.3 GB</b><span>SQLite database</span></li>
+      <li><b>~9 ms</b><span>title lookup over HTTP</span></li>
+    </ul>
+  </section>
+
+  <section id="contribute">
+    <h2>How to contribute</h2>
+    <ul>
+      <li>Report bugs and ideas in <a href="https://github.com/mhosseinab/cinego/issues">GitHub issues</a>.</li>
+      <li>Send a pull request. <code>make check</code> runs the build, vet, race tests, golangci-lint and govulncheck. The tests use tiny fixtures and need no network.</li>
+      <li>If cinego is useful to you, tell people about it.</li>
+    </ul>
+  </section>
+
+  <section id="news">
+    <h2>News</h2>
+    <article class="news">
+      <h3>cinego 0.1.0 <time datetime="2026-12-05">December 2026</time></h3>
+      <p>First release: download, import, get, search, refresh and serve, with release binaries built by CI.
+        <a href="https://github.com/mhosseinab/cinego/releases">Release notes</a></p>
+    </article>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p>cinego is MIT licensed · IMDb data is for personal and non-commercial use only · <a href="https://github.com/mhosseinab/cinego">Source on GitHub</a></p>
+</footer>
+</body>
+</html>
