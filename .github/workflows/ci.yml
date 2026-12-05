@@ -13,15 +13,17 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          cache-dependency-path: go.sum
       - run: go build ./...
       - run: go vet ./...
       - run: go test -race -count=1 ./...
-      - uses: golangci/golangci-lint-action@v8
+      - uses: golangci/golangci-lint-action@v9
         with:
           version: latest
+          skip-cache: true # setup-go already caches modules and builds; a second restore of the same dirs fails in tar
       - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - run: make dist
