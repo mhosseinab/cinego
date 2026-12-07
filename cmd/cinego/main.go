@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -16,6 +17,19 @@ func main() {
 	stop()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
-		os.Exit(1)
+		os.Exit(commandExitCode(err))
 	}
+}
+
+// Live protocol errors preserve their status after writing a JSON envelope.
+// Existing dataset errors continue to use exit status 1.
+func commandExitCode(err error) int {
+	if err == nil {
+		return 0
+	}
+	var status interface{ ExitCode() int }
+	if errors.As(err, &status) {
+		return status.ExitCode()
+	}
+	return 1
 }

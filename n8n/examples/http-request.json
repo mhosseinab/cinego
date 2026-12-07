@@ -1,0 +1,40 @@
+{
+  "name": "CineGo - Call the Go HTTP service",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "When clicking Execute workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://cinego-live:8081/v1/execute",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"operation\":\"get_title\",\"id\":\"tt0133093\",\"format\":\"raw\",\"timeout_seconds\":30}",
+        "options": {"timeout": 35000}
+      },
+      "id": "imdb-http",
+      "name": "CineGo HTTP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 300],
+      "notes": "Select a Header Auth credential: Authorization = Bearer YOUR_TOKEN. For n8n Cloud, replace this Docker-internal URL with your Go service's reachable HTTPS URL.",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "When clicking Execute workflow": {
+      "main": [[{"node": "CineGo HTTP", "type": "main", "index": 0}]]
+    }
+  },
+  "active": false,
+  "settings": {"executionOrder": "v1"},
+  "pinData": {}
+}

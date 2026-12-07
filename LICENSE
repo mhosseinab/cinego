@@ -22,3 +22,8 @@ SOFTWARE.
 
 This licence covers the cinego source code only. It does not cover IMDb's
 datasets, which are licensed by IMDb for personal and non-commercial use only.
+
+Exception: the IMDbPie-derived files in imdbpie/, internal/liveapi/,
+cmd/cinego/live.go and n8n/ retain their Apache-2.0 licence and notices. See
+THIRD_PARTY_NOTICES.md and imdbpie/LICENSE. This MIT licence does not replace
+those notices.

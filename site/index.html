@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#0A0A0A">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>cinego — IMDb datasets in one Go binary</title>
-<meta name="description" content="cinego downloads IMDb's non-commercial datasets, imports them into SQLite, and looks up and searches titles and people from the command line or a read-only HTTP API.">
+<title>cinego — IMDb datasets and live metadata in one Go binary</title>
+<meta name="description" content="cinego combines local IMDb datasets and optional live metadata in one static Go binary, with CLI, HTTP APIs and a private n8n node.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23FF1493'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='16' font-weight='700' text-anchor='middle' fill='%230A0A0A'%3Ecg%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -25,11 +25,12 @@
 
 <main class="wrap">
   <section class="hero">
-    <h1><span class="c">IMDb's datasets,</span><br><span class="p">one Go binary.</span></h1>
+    <h1><span class="c">IMDb data,</span><br><span class="p">one Go binary.</span></h1>
     <p class="lead">
       <strong>cinego</strong> downloads IMDb's non-commercial dataset files, imports them into a local
       SQLite database, and looks up and searches titles and people from the command line or a
-      read-only HTTP API. No runtime, no C compiler, no external database.
+      read-only HTTP API. Optional live lookups and a private n8n node use the same
+      executable. No Python runtime, no C compiler, no external database.
     </p>
     <p class="actions">
       <a class="btn primary" href="https://github.com/mhosseinab/cinego/releases">Download a release</a>
@@ -42,15 +43,16 @@
       <li><h3>One static binary</h3><p>Pure Go with a CGO-free SQLite driver. Builds for linux/amd64, linux/arm64 and darwin/arm64, plus a <code>FROM scratch</code> container image.</p></li>
       <li><h3>Safe daily refresh</h3><p>Skips files that haven't changed, resumes partial downloads, and swaps the new database in atomically. Readers never see a half-loaded database.</p></li>
       <li><h3>Search that folds accents</h3><p>SQLite FTS5 over primary, original and alternate titles. <em>les miserables</em> finds <em>Les Misérables</em>, and Arabic and Persian letter variants match each other.</p></li>
-      <li><h3>Made for pipelines</h3><p>A small read-only JSON API with stable camelCase fields: get a title's rating, votes and facts by its <code>tt…</code> id.</p></li>
-      <li><h3>MIT licensed</h3><p>A clean-room implementation built from IMDb's published file descriptions. See <a href="https://github.com/mhosseinab/cinego/blob/main/PROVENANCE.md">PROVENANCE.md</a>.</p></li>
+      <li><h3>Live metadata</h3><p>The embedded IMDbPie client fetches plots, posters, cast, trailers and other metadata on demand through <code>cinego live</code>. No dataset import required.</p></li>
+      <li><h3>Made for pipelines</h3><p>Use the dataset JSON API, the live HTTP service, or the private CineGo IMDb node in self-hosted n8n. The node calls the same CineGo binary.</p></li>
+      <li><h3>Documented provenance</h3><p>The original dataset implementation is MIT licensed; IMDbPie-derived components retain Apache-2.0. No cinemagoer source was used. See <a href="https://github.com/mhosseinab/cinego/blob/main/PROVENANCE.md">PROVENANCE.md</a>.</p></li>
     </ul>
   </section>
 
   <section class="notice">
     <h2>Data licence</h2>
     <p>
-      IMDb's data is for <strong>personal and non-commercial use only</strong>, under
+      IMDb's downloadable datasets are for <strong>personal and non-commercial use only</strong>, under
       <a href="https://developer.imdb.com/non-commercial-datasets/">IMDb's terms</a>. cinego grants
       no rights to the data. It prints this notice in <code>--help</code> and returns it from
       <code>/healthz</code>.
@@ -70,6 +72,13 @@ cinego search title "the matrix" --kind movie --year 1999 --limit 5
 cinego search name "keanu reeves"</code></pre>
     <p>Serve the read-only API:</p>
     <pre><code>cinego serve --db sqlite://imdb.db --addr 127.0.0.1:8080</code></pre>
+    <p>Or fetch live metadata without a dataset import:</p>
+    <pre><code>cinego live search_for_title --query Interstellar
+cinego live get_title --id tt0111161 --format normalized
+cinego live serve --addr 127.0.0.1:8081</code></pre>
+    <p>The live client uses IMDb's unofficial mobile API; IMDb may change or deny its endpoints.
+      Read the <a href="https://github.com/mhosseinab/cinego/blob/main/docs/live-imdb.md">live API guide</a>
+      or install the <a href="https://github.com/mhosseinab/cinego/tree/main/n8n">private n8n node</a>.</p>
   </section>
 
   <section id="api">
@@ -122,7 +131,7 @@ cinego search name "keanu reeves"</code></pre>
 </main>
 
 <footer class="wrap foot">
-  <p>cinego is MIT licensed · IMDb data is for personal and non-commercial use only · <a href="https://github.com/mhosseinab/cinego">Source on GitHub</a></p>
+  <p>MIT with Apache-2.0 components · IMDb dataset terms apply · <a href="https://github.com/mhosseinab/cinego">Source on GitHub</a></p>
 </footer>
 </body>
 </html>

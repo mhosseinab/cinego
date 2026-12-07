@@ -2,3 +2,7 @@
 /data/
 *.db
 *.db-journal
+/n8n/node_modules/
+/n8n/dist/
+/n8n/*.tgz
+/coverage*

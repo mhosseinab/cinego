@@ -1,0 +1,34 @@
+{
+  "name": "CineGo - Search for titles",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "When clicking Execute workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "format": "raw",
+        "operation": "search_for_title",
+        "query": "The Matrix",
+        "options": {"splitResults": true}
+      },
+      "id": "imdb-search",
+      "name": "CineGo",
+      "type": "CUSTOM.cinego",
+      "typeVersion": 1,
+      "position": [500, 300]
+    }
+  ],
+  "connections": {
+    "When clicking Execute workflow": {
+      "main": [[{"node": "CineGo", "type": "main", "index": 0}]]
+    }
+  },
+  "active": false,
+  "settings": {"executionOrder": "v1"},
+  "pinData": {}
+}
