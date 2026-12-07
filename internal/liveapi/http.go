@@ -112,7 +112,7 @@ func Serve(ctx context.Context, r *Runner, address, token, version string, stder
 		Handler: NewHandler(r, token, version), ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 15 * time.Second, WriteTimeout: 310 * time.Second,
 		IdleTimeout: 60 * time.Second, MaxHeaderBytes: 8192,
-		BaseContext: func(net.Listener) context.Context { return ctx },
+		BaseContext: func(net.Listener) context.Context { return context.WithoutCancel(ctx) },
 	}
 	errCh := make(chan error, 1)
 	go func() { errCh <- server.Serve(listener) }()
