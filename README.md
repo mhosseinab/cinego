@@ -1,34 +1,157 @@
 # cinego
 
-One static Go binary that downloads IMDb's non-commercial datasets, imports
-them into a local SQLite database, and looks up and searches titles and people,
-from the command line or a read-only HTTP API. The same binary also provides
-live IMDb metadata through the optional `live` commands and a private n8n node.
+Look up and search IMDb movies, shows and people from your own machine, using
+one program with nothing else to install.
+
+cinego works in two ways:
+
+- **Offline:** download IMDb's free dataset files once, load them into a local
+  database, then search and look up titles from the command line or a small web
+  API. Refresh it daily with one command.
+- **Live:** ask IMDb directly for plots, posters, cast, trailers, reviews and
+  more. Nothing needs to be downloaded first.
 
 > **Data licence.** IMDb data is for personal and non-commercial use only,
-> under IMDb's terms (https://developer.imdb.com/non-commercial-datasets/).
-> cinego grants no rights to the data. The same notice is printed by
-> `cinego --help` and returned by `GET /healthz`.
-
-The original CineGo code is MIT-licensed. The imported IMDbPie client and adapted
-live/n8n integration retain Apache-2.0. See [PROVENANCE.md](PROVENANCE.md) and
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). No cinemagoer source was used.
+> under [IMDb's terms](https://developer.imdb.com/non-commercial-datasets/).
+> cinego grants no rights to the data.
 
 ## Install
 
-From source (Go 1.26, no C compiler needed, `CGO_ENABLED=0`):
+Download a ready-made binary for Linux or macOS from the
+[releases page](https://github.com/mhosseinab/cinego/releases), or install with
+Go 1.26:
 
 ```bash
 go install github.com/mhosseinab/cinego/cmd/cinego@latest
 ```
 
-Or build release binaries for linux/amd64, linux/arm64 and darwin/arm64 into `dist/`:
+Check it works:
 
 ```bash
-make dist
+cinego -v
 ```
 
-Or the container image (`FROM scratch`, CA certificates included):
+## Quick start: offline
+
+Download the IMDb files and build the database (about 22 minutes, needs about
+35 GB of free disk):
+
+```bash
+cinego refresh --dir ./data --db imdb.db
+```
+
+Look up a title or a person by IMDb id:
+
+```bash
+cinego get title tt0133093
+```
+
+```bash
+cinego get name nm0000206
+```
+
+Search:
+
+```bash
+cinego search title "the matrix" --kind movie --year 1999
+```
+
+```bash
+cinego search name "keanu reeves"
+```
+
+Search ignores case and accents (`les miserables` finds *Les Misérables*),
+matches the start of the last word you type, and also covers translated titles.
+
+## Quick start: live
+
+No download needed:
+
+```bash
+cinego live search_for_title --query Interstellar
+```
+
+```bash
+cinego live get_title --id tt0111161 --format normalized
+```
+
+```bash
+cinego live operations
+```
+
+The last command lists everything you can ask for (54 lookups). Results are
+JSON. The live lookups use IMDb's unofficial mobile app API, so IMDb can change
+or block them at any time. Details: [live API guide](docs/live-imdb.md).
+
+## Web API
+
+### Offline data
+
+```bash
+cinego serve --db imdb.db --addr 127.0.0.1:8080
+```
+
+| Address | What you get |
+| --- | --- |
+| `GET /titles/tt0133093` | A title with its rating, votes, cast, crew and translated titles |
+| `GET /names/nm0000206` | A person and the titles they're known for |
+| `GET /search/titles?q=matrix&kind=movie&year=1999&limit=5` | Matching titles, exact matches first, then most voted |
+| `GET /search/names?q=keanu&limit=5` | Matching people |
+| `GET /healthz` | When the data was last loaded, and row counts |
+
+```bash
+curl -s localhost:8080/titles/tt0133093
+```
+
+```json
+{"id":"tt0133093","kind":"movie","primaryTitle":"The Matrix","startYear":1999,
+ "runtimeMinutes":136,"genres":["Action","Sci-Fi"],"rating":8.7,"votes":2100000, …}
+```
+
+Fields with no value are left out. Unknown ids return 404, and malformed ones 400.
+The server only reads the database. While it runs, a `refresh` can replace the
+database and the server switches to the new one without a restart.
+
+### Live data
+
+```bash
+cinego live serve --addr 127.0.0.1:8081
+```
+
+```bash
+curl -s localhost:8081/v1/execute -H 'Content-Type: application/json' \
+  -d '{"operation":"search_for_title","query":"Interstellar"}'
+```
+
+To make it reachable from other machines, set a password in
+`CINEGO_IMDB_API_TOKEN` and send it as `Authorization: Bearer <token>`. Put it
+behind HTTPS.
+
+## Keep the data fresh
+
+IMDb publishes new files every day. Run `refresh` from cron:
+
+```cron
+17 4 * * * /usr/local/bin/cinego refresh --dir /var/lib/imdb/files --db /var/lib/imdb/imdb.db >> /var/log/cinego.log 2>&1
+```
+
+- Files that haven't changed are not downloaded again, and an interrupted
+  download picks up where it stopped.
+- If nothing changed, `refresh` finishes in seconds.
+- A running `serve` keeps answering from the old database until the new one is
+  ready, so there is no downtime.
+
+## n8n
+
+To use cinego in n8n automations:
+
+- **Self-hosted n8n:** install the CineGo IMDb node. See [n8n/README.md](n8n/README.md).
+- **n8n Cloud:** run `cinego live serve` somewhere reachable and call it with
+  the built-in HTTP Request node.
+- **Offline data:** call `cinego serve` with the HTTP Request node, e.g.
+  `GET http://cinego:8080/titles/{{$json.imdbId}}`.
+
+## Docker
 
 ```bash
 docker build -t cinego .
@@ -42,328 +165,65 @@ docker run --rm -v imdb:/data cinego refresh
 docker run --rm -v imdb:/data -p 8080:8080 cinego
 ```
 
-## Commands
+## Options
 
-Global flags: `--db URI` (default `sqlite://imdb.db`, env `CINEGO_DB`),
-`--log-format text|json`, `--log-level debug|info|warn|error`,
-`--memory-limit SIZE` (see [Memory](#memory)).
-`--dir` defaults to `data` (env `CINEGO_DIR`).
-
-Database URIs: `sqlite:///abs/path.db`, `sqlite://relative.db` or a bare path.
-`postgres://…` is reserved for a future Postgres backend and is rejected by
-this build.
-
-`--only` takes a comma-separated list of `basics,akas,ratings,episode,crew,principals,names`
-(full names such as `title.ratings` also work).
-
-### download
-
-```bash
-cinego download --dir ./data [--only ratings,basics]
-```
-
-Each file is written to `NAME.part` and renamed once complete. ETag and
-Last-Modified are kept in `NAME.meta.json`; on the next run an unchanged file
-is skipped (`304 Not Modified`), and an interrupted download resumes with a
-`Range` request if the server still has the same version.
-
-### import
-
-```bash
-cinego import --dir ./data --db sqlite:///var/lib/imdb/imdb.db [--only ratings]
-```
-
-Streams each `.tsv.gz` (nothing is loaded whole into memory), inserts in
-batched transactions, builds indexes and the search index after the load, then
-renames the new file over the old one. Readers never see a half-loaded
-database. With `--only`, the other datasets are copied from the existing
-database. Prints the row count for each file.
-
-### get
-
-```bash
-cinego get title tt0133093 [--format json|text]
-```
-
-```bash
-cinego get name nm0000206 --format json
-```
-
-### search
-
-```bash
-cinego search title "the matrix" --kind movie --year 1999 --limit 5
-```
-
-```bash
-cinego search name "keanu reeves" --limit 5
-```
-
-Search covers primary, original and alternate titles, is case- and
-diacritic-insensitive (`les miserables` finds *Les Misérables*; Arabic
-harakat and Arabic/Persian letter variants such as `ي`/`ی` and `ك`/`ک` are
-folded), treats the last word as a prefix, and ranks exact matches first, then
-by number of votes.
-
-### refresh
-
-```bash
-cinego refresh --dir ./data --db sqlite:///var/lib/imdb/imdb.db [--force]
-```
-
-Download, then import and swap. If no file changed and the database exists,
-the import is skipped.
-
-### Memory
-
-An import uses memory in two places:
-
-- **SQLite's page cache**, set with `--sqlite-cache MiB` on `import` and
-  `refresh` (default 256). It is C-side memory, so Go's limit does not cover it.
-- **Go's heap**: the parser, batches and the HTTP server. Cap it with
-  `--memory-limit` (e.g. `1GiB`, `1536MiB`), which works like `GOMEMLIMIT`. It
-  is a soft limit: Go collects garbage more often as the heap nears it.
-
-Budget the two together. On a small server, for example:
-
-```bash
-cinego refresh --dir ./data --db sqlite://imdb.db --sqlite-cache 128 --memory-limit 1GiB
-```
-
-A smaller cache keeps memory down; it may make the index and search-index
-steps slower. `serve` uses SQLite's small default cache per connection.
-
-### serve
-
-```bash
-cinego serve --db sqlite:///var/lib/imdb/imdb.db --addr 127.0.0.1:8080
-```
-
-Read-only: the database is opened with `mode=ro&immutable=1` and
-`query_only`. When `refresh` swaps in a new file, the server notices on the
-next request and switches over; requests in flight finish on the old file.
-SIGINT/SIGTERM shut it down gracefully.
-
-### live: IMDb metadata without a dataset import
-
-The live client is built into the same `cinego` executable. It uses the
-unofficial mobile API from IMDbPie 5.8.1; no Python, extra executable or local
-SQLite database is needed for these commands.
-
-```bash
-cinego live search_for_title --query Interstellar
-cinego live get_title --id tt0111161 --format normalized
-cinego live get_name --id nm0000209 --format normalized
-cinego live operations
-```
-
-It includes all 52 original public client operations, two cache utilities and
-13 normalized facade operations. Examples include plots, posters, ratings,
-cast/crew, trailers, episodes, awards, watch options and person biographies.
-Each endpoint remains subject to IMDb's availability.
-
-For automation, send one JSON object on stdin:
-
-```bash
-cinego live run <<'JSON'
-{"operation":"get_title","id":"tt0111161","format":"normalized","timeout_seconds":30}
-JSON
-```
-
-Live results use an `{"ok":true,"operation":"…","data":…}` envelope and the
-original IMDbPie snake_case fields. The existing dataset commands and their
-camelCase HTTP responses retain their current behavior. Live lookups do not
-write into the dataset database or run automatically on dataset misses.
-
-Run the live HTTP service, independently of a dataset database:
-
-```bash
-cinego live serve --addr 127.0.0.1:8081
-```
-
-It exposes `POST /v1/execute` with the same JSON request and response. For a
-non-loopback listener, set `CINEGO_IMDB_API_TOKEN` and send it as a bearer token.
-See [the live API guide](docs/live-imdb.md) for configuration, errors, Go usage,
-source compatibility and [the operation list](docs/live-imdb-operations.md).
-
-### n8n
-
-The private **CineGo IMDb** node calls `cinego live run` using JSON stdin, then
-returns the result as ordinary n8n items. It supports all live operations,
-normalized output, item linking, cancellation and Continue On Fail. It does not
-require enabling n8n's Execute Command node.
-
-```bash
-make n8n-build
-docker build -f deploy/n8n/Dockerfile -t n8n-cinego .
-```
-
-The Dockerfile builds CineGo and the node from source, then copies their outputs
-into n8n. Set your existing deployment to the resulting image while preserving
-its database, volumes and environment. The default n8n base is 2.50.7; override
-`N8N_IMAGE` to match another deployment version and test it before upgrading.
-
-Add **CineGo IMDb**, select **Normalized / Get Title**, and set **IMDb ID** to
-`{{ $json.imdb_id }}`. Object results are returned directly in `$json`.
-
-For a non-Docker setup, install the one CineGo binary, set `CINEGO_BINARY` to its
-absolute path and load the compiled node directory. See [n8n/README.md](n8n/README.md)
-for installation and [example workflows](n8n/examples/). In n8n Cloud, use the
-built-in HTTP Request node against a hosted live HTTP service instead.
-
-## HTTP API
-
-All responses are JSON. Field names are camelCase and stable. Ratings are
-numbers from 0 to 10, votes are integers, and absent values are omitted (never
-`""` or `0`). Errors are `{"error": "..."}`.
-
-| Route | Status codes |
-| --- | --- |
-| `GET /titles/{tt}` | 200; 400 if the id doesn't match `^tt\d{7,10}$`; 404 if unknown |
-| `GET /names/{nm}` | 200; 400 if the id doesn't match `^nm\d{7,10}$`; 404 if unknown |
-| `GET /search/titles?q=&kind=&year=&limit=` | 200; 400 if `q` is missing or `year`/`limit` (1–100) is invalid |
-| `GET /search/names?q=&limit=` | 200; 400 as above |
-| `GET /healthz` | 200 with import time, per-file row counts and the licence notice |
-
-```bash
-curl -s localhost:8080/titles/tt0133093
-```
-
-```json
-{
-  "id": "tt0133093",
-  "kind": "movie",
-  "primaryTitle": "The Matrix",
-  "originalTitle": "The Matrix",
-  "startYear": 1999,
-  "runtimeMinutes": 136,
-  "genres": ["Action", "Sci-Fi"],
-  "rating": 8.7,
-  "votes": 2100000,
-  "directors": [{"id": "nm0905154", "name": "Lana Wachowski"}, {"id": "nm0905152", "name": "Lilly Wachowski"}],
-  "writers": [{"id": "nm0905152", "name": "Lilly Wachowski"}, {"id": "nm0905154", "name": "Lana Wachowski"}],
-  "principals": [
-    {"id": "nm0000206", "name": "Keanu Reeves", "category": "actor", "characters": ["Neo"]},
-    {"id": "nm0905152", "name": "Lilly Wachowski", "category": "writer", "job": "written by"}
-  ],
-  "alternateTitles": [
-    {"title": "Матрица", "region": "RU", "types": ["imdbDisplay"]},
-    {"title": "ماتریکس", "region": "IR", "language": "fa", "types": ["imdbDisplay"]},
-    {"title": "The Matrix", "types": ["original"], "isOriginalTitle": true}
-  ]
-}
-```
-
-(Shortened; values here are from the test fixtures.) Episodes also carry
-`"episodeOf": {"seriesId": "tt…", "season": 1, "episode": 2}` and series carry
-`"episodeCount"`.
-
-```bash
-curl -s 'localhost:8080/search/titles?q=the+matrix&kind=movie&year=1999&limit=1'
-```
-
-```json
-{"results": [{"id": "tt0133093", "kind": "movie", "primaryTitle": "The Matrix", "originalTitle": "The Matrix", "startYear": 1999, "rating": 8.7, "votes": 2100000, "exactMatch": true}]}
-```
-
-```bash
-curl -s localhost:8080/healthz
-```
-
-```json
-{"status": "ok", "importedAt": "2026-12-05T15:39:29Z", "files": {"name.basics": 9, "title.akas": 9, "title.basics": 11, "title.crew": 4, "title.episode": 3, "title.principals": 7, "title.ratings": 8}, "license": "IMDb data is for personal and non-commercial use only, ..."}
-```
-
-For an n8n HTTP Request node: `GET http://cinego:8080/titles/{{$json.imdbId}}`
-and read `rating`, `votes`, `primaryTitle`, `startYear`, `runtimeMinutes`,
-`genres`. A 404 means the id is not in the dataset (e.g. too new).
-
-## Cron
-
-IMDb refreshes the files daily. A crontab entry that refreshes at 04:17 and
-logs as JSON:
-
-```cron
-17 4 * * * /usr/local/bin/cinego refresh --dir /var/lib/imdb/files --db sqlite:///var/lib/imdb/imdb.db --log-format json >> /var/log/cinego.log 2>&1
-```
-
-A running `cinego serve` on the same database path picks up the new file
-without a restart. Keep enough free disk for two databases plus the downloaded
-files during a refresh.
-
-## Full-dataset numbers
-
-Measured by hand on 2026-12-05 against the real datasets (4 vCPU, 15 GB RAM,
-SSD, Linux amd64, cinego built from `main`).
-
-### How long it takes
-
-`refresh` takes about **22 minutes**: the download takes about 15 s on a fast
-link, and the import **21 min 34 s**. Each daily run is a full rebuild, because
-IMDb republishes every file each day. A running `serve` keeps answering from the
-old database until the new one is swapped in, so there is no downtime. If no
-file changed since the last run, `refresh` skips the import and finishes in
-seconds. During a refresh, keep about 35 GB free: the downloaded files plus the
-old and new database side by side.
-
-### Where the import time goes
-
-| Step | Time | Notes |
+| Option | Default | What it does |
 | --- | --- | --- |
-| Load the 7 files | 12 min 59 s | 218M rows; search text is folded and staged while loading |
-| Build indexes | 1 min 46 s | |
-| Name popularity | 59 s | votes of each person's known-for titles |
-| Search index | 9 min 1 s | 40M distinct folded titles into SQLite FTS5 |
-| ANALYZE | 7 s | sampled |
+| `--db` | `imdb.db` (or `$CINEGO_DB`) | Database file |
+| `--dir` | `data` (or `$CINEGO_DIR`) | Where downloaded files go |
+| `--only` | all | Only some files, e.g. `ratings,basics` (`download`, `import`) |
+| `--force` | off | Rebuild even if nothing changed (`refresh`) |
+| `--sqlite-cache` | 256 | Database memory in MiB during `import`/`refresh` |
+| `--memory-limit` | none | Soft cap for cinego's own memory, e.g. `1GiB` |
+| `--log-format` | `text` | `text` or `json` |
+| `--log-level` | `info` | `debug`, `info`, `warn` or `error` |
 
-### Size and speed
+`--sqlite-cache` and `--memory-limit` are separate budgets, so add them together.
+On a small server, try `--sqlite-cache 128 --memory-limit 1GiB`. A smaller
+cache uses less memory but makes the import a bit slower.
+
+The `download` and `import` steps can also be run separately. Run
+`cinego <command> --help` for details.
+
+## Performance
+
+Measured on 2026-12-05 with the full IMDb data on a 4-CPU, 15 GB RAM Linux
+machine with an SSD:
 
 | | |
 | --- | --- |
-| Rows | principals 103.2M, akas 60.8M, names 15.9M, basics 13.0M, crew 13.0M, episode 10.1M, ratings 1.7M |
-| Database | 16.3 GB |
-| Binary | 13.9 MB linux/amd64 (13.2 MB linux/arm64, 13.3 MB darwin/arm64), static, stripped |
-| `get title tt0133093` | ~25 ms for the whole CLI process; ~9 ms over HTTP |
+| Full refresh | about 22 minutes (download ~15 s, import 21.5 min) |
+| Rows loaded | 218 million from 7 files |
+| Database size | 16.3 GB |
+| Title lookup | ~9 ms over HTTP, ~25 ms from the command line |
+| Binary size | about 14 MB |
 
-Note: IMDb often stores non-Latin original titles in transliteration (for
-example *A Separation* is `Jodaeiye Nader az Simin`). Search finds a Persian
-or Arabic-script title only when IMDb has an alternate title in that script
-(about 3,100 rows of `title.akas` today).
+Many non-Latin titles are stored by IMDb in Latin letters (*A Separation* is
+`Jodaeiye Nader az Simin`). A title can be found in Persian or Arabic script
+only if IMDb lists a translated title in that script.
 
-## Development
+## Contributing
 
 ```bash
 make check
 ```
 
-runs build, `go vet`, `golangci-lint`, `go test -race` and `govulncheck`.
-Tests use the small fixtures in `testdata/fixtures` and never touch the
-network by default (HTTP clients are tested against `httptest`). Regenerate golden JSON
-with `go test ./internal/store -update`.
+This builds the code and runs the tests, the linters and a vulnerability scan.
+The tests use small sample files and need no network.
 
-The imported live client has separate opt-in real-network tests:
-
-```bash
-CINEGO_IMDB_LIVE=1 go test -run TestLive -v ./imdbpie
-```
-
-The n8n adapter needs Node.js 24+ and npm for development. `make n8n-test` installs
-its pinned development dependencies, builds it, runs its tests, and checks its
-operation list and subprocess protocol against the compiled CineGo executable.
-The Go-only commands and static binary do not require Node.js.
-
-## Releasing
-
-Releases are built by CI (`.github/workflows/release.yml`). Pushing a `v*`
-tag that is on `main` first runs the full CI workflow (`ci.yml`, called as a
-reusable workflow) on the tagged commit; only if it passes does the release job
-build linux/amd64, linux/arm64 and
-darwin/arm64, pack each binary with the README, source licences, third-party
-notices, live API guide and n8n installation files, build a separate installable
-`n8n-nodes-cinego` package, write `SHA256SUMS` and publish the GitHub release. The
-reusable CI check also tests the n8n adapter. Notes come from
-`docs/release-notes/<tag>.md` if it exists; otherwise GitHub generates them.
+To make a release, push a version tag on `main`, e.g. `v0.2.0`. CI runs every
+check, then builds and publishes the binaries:
 
 ```bash
-git checkout main && git pull && git tag -a v0.1.0 -m "cinego v0.1.0" && git push origin v0.1.0
+git tag -a v0.2.0 -m "cinego v0.2.0"
 ```
+
+```bash
+git push origin v0.2.0
+```
+
+## Licence
+
+cinego's own code is MIT. The live IMDb client, adapted from IMDbPie, stays
+under Apache-2.0. See [PROVENANCE.md](PROVENANCE.md) and
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
