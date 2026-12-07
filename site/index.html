@@ -16,6 +16,7 @@
     <nav>
       <a href="#quick-start">Quick start</a>
       <a href="#api">HTTP API</a>
+      <a href="#live">Live API</a>
       <a href="#news">News</a>
       <a href="https://github.com/mhosseinab/cinego/releases">Downloads</a>
       <a href="https://github.com/mhosseinab/cinego" aria-label="cinego on GitHub">GitHub</a>
@@ -72,13 +73,7 @@ cinego search title "the matrix" --kind movie --year 1999 --limit 5
 cinego search name "keanu reeves"</code></pre>
     <p>Serve the read-only API:</p>
     <pre><code>cinego serve --db sqlite://imdb.db --addr 127.0.0.1:8080</code></pre>
-    <p>Or fetch live metadata without a dataset import:</p>
-    <pre><code>cinego live search_for_title --query Interstellar
-cinego live get_title --id tt0111161 --format normalized
-cinego live serve --addr 127.0.0.1:8081</code></pre>
-    <p>The live client uses IMDb's unofficial mobile API; IMDb may change or deny its endpoints.
-      Read the <a href="https://github.com/mhosseinab/cinego/blob/main/docs/live-imdb.md">live API guide</a>
-      or install the <a href="https://github.com/mhosseinab/cinego/tree/main/n8n">private n8n node</a>.</p>
+    <p>No time for a full import? <a href="#live">Query IMDb live</a> instead.</p>
   </section>
 
   <section id="api">
@@ -97,6 +92,41 @@ cinego live serve --addr 127.0.0.1:8081</code></pre>
 {"id":"tt0133093","kind":"movie","primaryTitle":"The Matrix","startYear":1999,
  "runtimeMinutes":136,"genres":["Action","Sci-Fi"],"rating":8.7,"votes":2297996, …}</code></pre>
     <p class="muted">Absent values are left out, never sent as <code>""</code> or <code>0</code>.</p>
+  </section>
+
+  <section id="live">
+    <h2>Live API</h2>
+    <p><code>cinego live</code> queries IMDb's unofficial mobile API directly: no download, no import,
+      no database. It covers 54 operations: plots, posters, cast and crew, awards, trivia, reviews,
+      episodes and more. 13 of them can also return a <code>normalized</code> shape.</p>
+    <pre><code>cinego live search_for_title --query Interstellar
+cinego live get_title --id tt0111161 --format normalized
+cinego live get_title_plot --id tt0816692
+cinego live operations</code></pre>
+    <p>Every command prints one JSON object, <code>{"ok":true,"operation":…,"data":…}</code> or
+      <code>{"ok":false,"error":{…}}</code>. The exit status is 0 on success, 1 for a runtime or upstream error and 2 for invalid input.</p>
+    <h3>As a service</h3>
+    <pre><code>cinego live serve --addr 127.0.0.1:8081
+
+$ curl -s localhost:8081/v1/execute -H 'Content-Type: application/json' \
+    -d '{"operation":"search_for_title","query":"Interstellar"}'
+{"ok":true,"operation":"search_for_title","data":[{"imdb_id":"tt0816692",
+ "title":"Interstellar","type":"feature","year":"2014"}, …]}</code></pre>
+    <table>
+      <thead><tr><th>Route</th><th>Returns</th></tr></thead>
+      <tbody>
+        <tr><td><code>POST /v1/execute</code></td><td>Runs one operation. The request and response are the same JSON as <code>cinego live run</code>.</td></tr>
+        <tr><td><code>GET /v1/operations</code></td><td>The raw and normalized operation lists.</td></tr>
+        <tr><td><code>GET /healthz</code></td><td>Process health only. It does not check whether IMDb is reachable.</td></tr>
+      </tbody>
+    </table>
+    <p>Listening on anything other than localhost requires a bearer token in <code>CINEGO_IMDB_API_TOKEN</code>.
+      Use an HTTPS reverse proxy for remote access.</p>
+    <h3>In n8n</h3>
+    <p>For self-hosted n8n, install the <a href="https://github.com/mhosseinab/cinego/tree/main/n8n">private CineGo IMDb node</a>. It calls the same binary.
+      In n8n Cloud, point the built-in HTTP Request node at a hosted <code>/v1/execute</code>.</p>
+    <p class="muted">IMDb controls this API and may change or deny its endpoints. Errors such as 401, 403 and 429 are reported as they are, not worked around.
+      See the <a href="https://github.com/mhosseinab/cinego/blob/main/docs/live-imdb.md">live API guide</a>.</p>
   </section>
 
   <section id="numbers">
@@ -122,6 +152,12 @@ cinego live serve --addr 127.0.0.1:8081</code></pre>
 
   <section id="news">
     <h2>News</h2>
+    <article class="news">
+      <h3>cinego 0.2.0 <time datetime="2026-12">December 2026</time></h3>
+      <p>Adds <a href="#live"><code>cinego live</code></a>, live IMDb lookups with no import needed, plus a live HTTP service,
+        a private n8n node, the <code>--sqlite-cache</code> and <code>--memory-limit</code> flags, and graceful shutdown that waits for in-flight requests.
+        <a href="https://github.com/mhosseinab/cinego/releases">Release notes</a></p>
+    </article>
     <article class="news">
       <h3>cinego 0.1.0 <time datetime="2026-12-05">December 2026</time></h3>
       <p>First release: download, import, get, search, refresh and serve, with release binaries built by CI.
