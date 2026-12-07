@@ -1,0 +1,20 @@
+IMDbPie Go 0.1.0
+
+This project is a Go adaptation of IMDbPie 5.8.1:
+https://github.com/richardARPANET/imdb-pie
+Upstream commit: ff9f852999f4e1ea896103df289e6ead9e9823e3
+Copyright 2017 Richard O'Dwyer
+Licensed under the Apache License, Version 2.0.
+
+The Python implementation has been translated and modified for Go, a standalone
+JSON executable/HTTP service, and a private n8n node. Those changes are described
+in the original adaptation's documentation. No Python runtime is included or required.
+
+This adaptation is integrated into CineGo as the public imdbpie/ package,
+the cinego live commands and its n8n integration. CineGo-specific changes are
+described in docs/live-imdb.md and docs/live-imdb-compatibility.md at the root
+of the CineGo repository. The original attribution and Apache-2.0 licence above
+remain in effect.
+
+IMDb is a trademark of its owner. This project is unofficial and is not endorsed
+by IMDb or n8n. The source-code license does not license IMDb's data.

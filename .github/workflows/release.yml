@@ -33,18 +33,14 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: n8n/package-lock.json
 
-      - name: Build binaries
-        run: make dist VERSION="$GITHUB_REF_NAME"
-
-      - name: Package and checksum
-        working-directory: dist
-        run: |
-          for f in cinego-*-*64; do
-            tar czf "$f.tar.gz" "$f" -C .. README.md LICENSE PROVENANCE.md
-          done
-          sha256sum *.tar.gz > SHA256SUMS
-          cat SHA256SUMS
+      - name: Build binaries and package the n8n adapter
+        run: make release-package VERSION="$GITHUB_REF_NAME"
 
       - name: Publish release
         env:
@@ -53,4 +49,4 @@ jobs:
           notes="docs/release-notes/$GITHUB_REF_NAME.md"
           if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "cinego $GITHUB_REF_NAME" "$@" \
-            dist/cinego-*.tar.gz dist/SHA256SUMS
+            dist/cinego-*.tar.gz dist/n8n-nodes-cinego-*.tgz dist/SHA256SUMS

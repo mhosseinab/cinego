@@ -1,0 +1,17 @@
+CineGo n8n live IMDb adapter
+
+This adapter is derived from the IMDbPie Go 0.1.0 private n8n node and the
+operation interface of IMDbPie 5.8.1:
+https://github.com/richardARPANET/imdb-pie
+Upstream commit: ff9f852999f4e1ea896103df289e6ead9e9823e3
+Copyright 2017 Richard O'Dwyer
+Licensed under the Apache License, Version 2.0.
+
+The original client was translated and modified for Go. This adapter has been
+integrated into CineGo and invokes the CineGo executable's live command group.
+Its TypeScript source is maintained in CineGo's n8n directory. The compiled
+adapter, examples and installation details are included in the npm package.
+No Python runtime is required.
+
+IMDb is a trademark of its owner. This project is unofficial and is not endorsed
+by IMDb or n8n. The source-code license does not license IMDb's data.

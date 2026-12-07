@@ -2,15 +2,17 @@
 
 One static Go binary that downloads IMDb's non-commercial datasets, imports
 them into a local SQLite database, and looks up and searches titles and people,
-from the command line or a read-only HTTP API.
+from the command line or a read-only HTTP API. The same binary also provides
+live IMDb metadata through the optional `live` commands and a private n8n node.
 
 > **Data licence.** IMDb data is for personal and non-commercial use only,
 > under IMDb's terms (https://developer.imdb.com/non-commercial-datasets/).
 > cinego grants no rights to the data. The same notice is printed by
 > `cinego --help` and returned by `GET /healthz`.
 
-The cinego source code is MIT-licensed. See [PROVENANCE.md](PROVENANCE.md) for
-how it was built (clean room: no cinemagoer code was used).
+The original CineGo code is MIT-licensed. The imported IMDbPie client and adapted
+live/n8n integration retain Apache-2.0. See [PROVENANCE.md](PROVENANCE.md) and
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). No cinemagoer source was used.
 
 ## Install
 
@@ -142,6 +144,73 @@ Read-only: the database is opened with `mode=ro&immutable=1` and
 next request and switches over; requests in flight finish on the old file.
 SIGINT/SIGTERM shut it down gracefully.
 
+### live: IMDb metadata without a dataset import
+
+The live client is built into the same `cinego` executable. It uses the
+unofficial mobile API from IMDbPie 5.8.1; no Python, extra executable or local
+SQLite database is needed for these commands.
+
+```bash
+cinego live search_for_title --query Interstellar
+cinego live get_title --id tt0111161 --format normalized
+cinego live get_name --id nm0000209 --format normalized
+cinego live operations
+```
+
+It includes all 52 original public client operations, two cache utilities and
+13 normalized facade operations. Examples include plots, posters, ratings,
+cast/crew, trailers, episodes, awards, watch options and person biographies.
+Each endpoint remains subject to IMDb's availability.
+
+For automation, send one JSON object on stdin:
+
+```bash
+cinego live run <<'JSON'
+{"operation":"get_title","id":"tt0111161","format":"normalized","timeout_seconds":30}
+JSON
+```
+
+Live results use an `{"ok":true,"operation":"…","data":…}` envelope and the
+original IMDbPie snake_case fields. The existing dataset commands and their
+camelCase HTTP responses retain their current behavior. Live lookups do not
+write into the dataset database or run automatically on dataset misses.
+
+Run the live HTTP service, independently of a dataset database:
+
+```bash
+cinego live serve --addr 127.0.0.1:8081
+```
+
+It exposes `POST /v1/execute` with the same JSON request and response. For a
+non-loopback listener, set `CINEGO_IMDB_API_TOKEN` and send it as a bearer token.
+See [the live API guide](docs/live-imdb.md) for configuration, errors, Go usage,
+source compatibility and [the operation list](docs/live-imdb-operations.md).
+
+### n8n
+
+The private **CineGo IMDb** node calls `cinego live run` using JSON stdin, then
+returns the result as ordinary n8n items. It supports all live operations,
+normalized output, item linking, cancellation and Continue On Fail. It does not
+require enabling n8n's Execute Command node.
+
+```bash
+make n8n-build
+docker build -f deploy/n8n/Dockerfile -t n8n-cinego .
+```
+
+The Dockerfile builds CineGo and the node from source, then copies their outputs
+into n8n. Set your existing deployment to the resulting image while preserving
+its database, volumes and environment. The default n8n base is 2.50.7; override
+`N8N_IMAGE` to match another deployment version and test it before upgrading.
+
+Add **CineGo IMDb**, select **Normalized / Get Title**, and set **IMDb ID** to
+`{{ $json.imdb_id }}`. Object results are returned directly in `$json`.
+
+For a non-Docker setup, install the one CineGo binary, set `CINEGO_BINARY` to its
+absolute path and load the compiled node directory. See [n8n/README.md](n8n/README.md)
+for installation and [example workflows](n8n/examples/). In n8n Cloud, use the
+built-in HTTP Request node against a hosted live HTTP service instead.
+
 ## HTTP API
 
 All responses are JSON. Field names are camelCase and stable. Ratings are
@@ -269,8 +338,19 @@ make check
 
 runs build, `go vet`, `golangci-lint`, `go test -race` and `govulncheck`.
 Tests use the small fixtures in `testdata/fixtures` and never touch the
-network (the downloader is tested against `httptest`). Regenerate golden JSON
+network by default (HTTP clients are tested against `httptest`). Regenerate golden JSON
 with `go test ./internal/store -update`.
+
+The imported live client has separate opt-in real-network tests:
+
+```bash
+CINEGO_IMDB_LIVE=1 go test -run TestLive -v ./imdbpie
+```
+
+The n8n adapter needs Node.js 24+ and npm for development. `make n8n-test` installs
+its pinned development dependencies, builds it, runs its tests, and checks its
+operation list and subprocess protocol against the compiled CineGo executable.
+The Go-only commands and static binary do not require Node.js.
 
 ## Releasing
 
@@ -278,8 +358,10 @@ Releases are built by CI (`.github/workflows/release.yml`). Pushing a `v*`
 tag that is on `main` first runs the full CI workflow (`ci.yml`, called as a
 reusable workflow) on the tagged commit; only if it passes does the release job
 build linux/amd64, linux/arm64 and
-darwin/arm64, pack each binary with README, LICENSE and PROVENANCE, write
-`SHA256SUMS` and publish the GitHub release. Notes come from
+darwin/arm64, pack each binary with the README, source licences, third-party
+notices, live API guide and n8n installation files, build a separate installable
+`n8n-nodes-cinego` package, write `SHA256SUMS` and publish the GitHub release. The
+reusable CI check also tests the n8n adapter. Notes come from
 `docs/release-notes/<tag>.md` if it exists; otherwise GitHub generates them.
 
 ```bash

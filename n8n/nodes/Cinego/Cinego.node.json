@@ -1,0 +1,15 @@
+{
+  "node": "n8n-nodes-cinego.cinego",
+  "nodeVersion": "1.0",
+  "codexVersion": "1.0",
+  "categories": [
+    "Data & Storage"
+  ],
+  "resources": {
+    "primaryDocumentation": [
+      {
+        "url": "https://github.com/mhosseinab/cinego/tree/main/n8n"
+      }
+    ]
+  }
+}

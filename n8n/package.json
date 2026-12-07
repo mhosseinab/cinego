@@ -1,0 +1,51 @@
+{
+  "name": "n8n-nodes-cinego",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Private n8n node for live IMDb metadata through the CineGo executable",
+  "license": "Apache-2.0",
+  "keywords": [
+    "n8n-community-node-package",
+    "cinego",
+    "imdb",
+    "imdbpie"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "main": "dist/nodes/Cinego/Cinego.node.js",
+  "files": [
+    "dist",
+    "examples",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.cjs",
+    "test": "npm run build && node --test test/*.test.cjs",
+    "prepack": "npm run build",
+    "check:registry": "npm run build && node scripts/check-registry.cjs",
+    "test:integration": "npm run build && node --test integration/*.test.cjs"
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "nodes": [
+      "dist/nodes/Cinego/Cinego.node.js"
+    ]
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "n8n-workflow": "2.50.6",
+    "typescript": "5.9.3"
+  },
+  "peerDependencies": {
+    "n8n-workflow": ">=2.42.0 <4"
+  },
+  "homepage": "https://github.com/mhosseinab/cinego/tree/main/n8n",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mhosseinab/cinego.git",
+    "directory": "n8n"
+  }
+}

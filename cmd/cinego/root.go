@@ -37,10 +37,11 @@ func newRoot() *cobra.Command {
 	o := &opts{}
 	root := &cobra.Command{
 		Use:     "cinego",
-		Short:   "Download, import and query IMDb's non-commercial datasets",
+		Short:   "Query IMDb datasets locally or use the optional live mobile API",
 		Version: buildVersion(),
 		Long: "cinego downloads IMDb's dataset files, imports them into a local SQLite database,\n" +
-			"and looks up and searches titles and people from the CLI or a read-only HTTP API.\n\n" +
+			"and looks up and searches titles and people from the CLI or a read-only HTTP API.\n" +
+			"The explicit `live` commands query IMDb's unofficial mobile API without a database.\n\n" +
 			"DATA LICENCE: " + store.License,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -76,7 +77,7 @@ func newRoot() *cobra.Command {
 	pf.StringVar(&o.logLevel, "log-level", "info", "log level: debug, info, warn, error")
 	pf.StringVar(&o.memoryLimit, "memory-limit", "", "soft limit for Go's heap, e.g. 1GiB or 1536MiB (like GOMEMLIMIT; excludes --sqlite-cache)")
 
-	root.AddCommand(downloadCmd(o), importCmd(o), refreshCmd(o), getCmd(o), searchCmd(o), serveCmd(o))
+	root.AddCommand(downloadCmd(o), importCmd(o), refreshCmd(o), getCmd(o), searchCmd(o), serveCmd(o), liveCmd())
 	return root
 }
 

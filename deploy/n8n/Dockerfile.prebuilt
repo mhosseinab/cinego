@@ -1,0 +1,13 @@
+# Build from an extracted CineGo release archive; no compiler is needed.
+ARG N8N_IMAGE=docker.n8n.io/n8nio/n8n:2.50.7
+FROM ${N8N_IMAGE}
+ARG CINEGO_BINARY_FILE=cinego-linux-amd64
+ENV N8N_CUSTOM_EXTENSIONS=/opt/n8n-custom \
+    NODE_PATH=/usr/local/lib/node_modules/n8n/node_modules \
+    CINEGO_BINARY=/usr/local/bin/cinego \
+    CINEGO_IMDB_CACHE_DIR=/home/node/.n8n/cinego-imdb-cache
+COPY --chmod=0755 ${CINEGO_BINARY_FILE} /usr/local/bin/cinego
+COPY --chown=node:node n8n/dist/ /opt/n8n-custom/
+COPY LICENSE PROVENANCE.md THIRD_PARTY_NOTICES.md /usr/share/licenses/cinego/
+COPY imdbpie/LICENSE imdbpie/NOTICE /usr/share/licenses/cinego/imdbpie/
+USER node
